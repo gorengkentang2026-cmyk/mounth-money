@@ -1,0 +1,412 @@
+package com.keuangan.bulanan.data.local
+
+import android.content.ContentValues
+import android.content.Context
+import com.keuangan.bulanan.data.model.*
+import java.security.MessageDigest
+import java.time.LocalDate
+import java.time.YearMonth
+
+class LocalRepository(context: Context) {
+    private val dbHelper = AppDatabaseHelper(context)
+
+    private fun hashPassword(password: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val bytes = digest.digest(("keuangan_salt_$password").toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    fun getUserById(userId: Int): UserDto? {
+        val db = dbHelper.readableDatabase
+        db.rawQuery(
+            "SELECT id, name, email, google_id, avatar_url, theme_mode FROM users WHERE id = ?",
+            arrayOf(userId.toString())
+        ).use { c ->
+            if (c.moveToFirst()) {
+                return UserDto(
+                    id = c.getInt(0),
+                    name = c.getString(1),
+                    email = c.getString(2),
+                    googleLinked = !c.isNull(3) && c.getString(3).isNotBlank(),
+                    avatarUrl = c.getString(4) ?: "",
+                    themeMode = c.getString(5) ?: "system"
+                )
+            }
+        }
+        return null
+    }
+
+    fun register(name: String, email: String, password: String): Result<UserDto> {
+        val cleanEmail = email.trim().lowercase()
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || cleanEmail.isBlank() || password.length < 6) {
+            return Result.failure(IllegalArgumentException("Nama, email, dan password minimal 6 karakter wajib diisi"))
+        }
+        val db = dbHelper.writableDatabase
+        db.rawQuery("SELECT id FROM users WHERE email = ?", arrayOf(cleanEmail)).use { c ->
+            if (c.moveToFirst()) {
+                return Result.failure(IllegalStateException("Email sudah terdaftar"))
+            }
+        }
+        val cv = ContentValues().apply {
+            put("name", cleanName)
+            put("email", cleanEmail)
+            put("password_hash", hashPassword(password))
+        }
+        val id = db.insert("users", null, cv).toInt()
+        return Result.success(getUserById(id)!!)
+    }
+
+    fun login(email: String, password: String): Result<UserDto> {
+        val cleanEmail = email.trim().lowercase()
+        val db = dbHelper.readableDatabase
+        db.rawQuery(
+            "SELECT id, password_hash FROM users WHERE email = ?",
+            arrayOf(cleanEmail)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                val id = c.getInt(0)
+                val storedHash = c.getString(1)
+                if (storedHash != null && storedHash == hashPassword(password)) {
+                    return Result.success(getUserById(id)!!)
+                }
+            }
+        }
+        return Result.failure(IllegalArgumentException("Email atau password salah"))
+    }
+
+    fun loginWithGoogle(googleId: String, email: String, name: String, avatarUrl: String): Result<UserDto> {
+        val cleanEmail = email.trim().lowercase()
+        val db = dbHelper.writableDatabase
+        var existingId: Int? = null
+
+        db.rawQuery(
+            "SELECT id FROM users WHERE google_id = ? OR email = ?",
+            arrayOf(googleId, cleanEmail)
+        ).use { c ->
+            if (c.moveToFirst()) existingId = c.getInt(0)
+        }
+
+        val userId = if (existingId != null) {
+            val cv = ContentValues().apply {
+                put("google_id", googleId)
+                if (avatarUrl.isNotBlank()) put("avatar_url", avatarUrl)
+            }
+            db.update("users", cv, "id = ?", arrayOf(existingId.toString()))
+            existingId!!
+        } else {
+            val cv = ContentValues().apply {
+                put("name", name.ifBlank { cleanEmail.substringBefore("@") })
+                put("email", cleanEmail)
+                put("google_id", googleId)
+                put("avatar_url", avatarUrl)
+            }
+            db.insert("users", null, cv).toInt()
+        }
+        return Result.success(getUserById(userId)!!)
+    }
+
+    fun linkGoogleAccount(userId: Int, googleId: String, avatarUrl: String): Result<UserDto> {
+        val db = dbHelper.writableDatabase
+        db.rawQuery(
+            "SELECT id FROM users WHERE google_id = ? AND id != ?",
+            arrayOf(googleId, userId.toString())
+        ).use { c ->
+            if (c.moveToFirst()) {
+                return Result.failure(IllegalStateException("Akun Google ini sudah dipakai oleh pengguna lain"))
+            }
+        }
+        val cv = ContentValues().apply {
+            put("google_id", googleId)
+            put("avatar_url", avatarUrl)
+        }
+        db.update("users", cv, "id = ?", arrayOf(userId.toString()))
+        return Result.success(getUserById(userId)!!)
+    }
+
+    fun updateThemeMode(userId: Int, themeMode: String) {
+        val cv = ContentValues().apply { put("theme_mode", themeMode) }
+        dbHelper.writableDatabase.update("users", cv, "id = ?", arrayOf(userId.toString()))
+    }
+
+    fun getSummary(userId: Int, month: String): SummaryResponse {
+        val db = dbHelper.readableDatabase
+        var totalIncome = 0.0
+        var totalExpense = 0.0
+        db.rawQuery(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0)
+            FROM transactions WHERE user_id = ?
+            """.trimIndent(),
+            arrayOf(userId.toString())
+        ).use { c ->
+            if (c.moveToFirst()) {
+                totalIncome = c.getDouble(0)
+                totalExpense = c.getDouble(1)
+            }
+        }
+
+        var monthIncome = 0.0
+        var monthExpense = 0.0
+        db.rawQuery(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0)
+            FROM transactions WHERE user_id = ? AND substr(tx_date, 1, 7) = ?
+            """.trimIndent(),
+            arrayOf(userId.toString(), month)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                monthIncome = c.getDouble(0)
+                monthExpense = c.getDouble(1)
+            }
+        }
+
+        var plannedTotal = 0.0
+        var plannedCount = 0
+        db.rawQuery(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN status = 'planned' THEN estimated_price ELSE 0 END), 0),
+                COUNT(CASE WHEN status = 'planned' THEN 1 END)
+            FROM purchase_plans WHERE user_id = ? AND target_month = ?
+            """.trimIndent(),
+            arrayOf(userId.toString(), month)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                plannedTotal = c.getDouble(0)
+                plannedCount = c.getInt(1)
+            }
+        }
+
+        return SummaryResponse(
+            month = month,
+            totalBalance = totalIncome - totalExpense,
+            monthIncome = monthIncome,
+            monthExpense = monthExpense,
+            monthNet = monthIncome - monthExpense,
+            plannedTotal = plannedTotal,
+            plannedCount = plannedCount
+        )
+    }
+
+    fun getTransactions(userId: Int, month: String): List<TransactionDto> {
+        val list = mutableListOf<TransactionDto>()
+        dbHelper.readableDatabase.rawQuery(
+            """
+            SELECT id, type, title, category, amount, tx_date, notes
+            FROM transactions
+            WHERE user_id = ? AND substr(tx_date, 1, 7) = ?
+            ORDER BY tx_date DESC, id DESC
+            """.trimIndent(),
+            arrayOf(userId.toString(), month)
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    TransactionDto(
+                        id = c.getInt(0),
+                        type = c.getString(1),
+                        title = c.getString(2),
+                        category = c.getString(3),
+                        amount = c.getDouble(4),
+                        txDate = c.getString(5),
+                        notes = c.getString(6) ?: ""
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun addTransaction(userId: Int, type: String, title: String, category: String, amount: Double, date: String, notes: String = "") {
+        val cv = ContentValues().apply {
+            put("user_id", userId)
+            put("type", type)
+            put("title", title.trim())
+            put("category", category.ifBlank { "Umum" }.trim())
+            put("amount", amount)
+            put("tx_date", date)
+            put("notes", notes)
+        }
+        dbHelper.writableDatabase.insert("transactions", null, cv)
+    }
+
+    fun deleteTransaction(userId: Int, txId: Int) {
+        dbHelper.writableDatabase.delete(
+            "transactions",
+            "id = ? AND user_id = ?",
+            arrayOf(txId.toString(), userId.toString())
+        )
+    }
+
+    fun getPlans(userId: Int, month: String): List<PurchasePlanDto> {
+        val list = mutableListOf<PurchasePlanDto>()
+        dbHelper.readableDatabase.rawQuery(
+            """
+            SELECT id, item_name, estimated_price, target_month, priority, status, notes
+            FROM purchase_plans
+            WHERE user_id = ? AND target_month = ?
+            ORDER BY CASE status WHEN 'planned' THEN 0 WHEN 'purchased' THEN 1 ELSE 2 END,
+                     CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
+                     id DESC
+            """.trimIndent(),
+            arrayOf(userId.toString(), month)
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    PurchasePlanDto(
+                        id = c.getInt(0),
+                        itemName = c.getString(1),
+                        estimatedPrice = c.getDouble(2),
+                        targetMonth = c.getString(3),
+                        priority = c.getString(4),
+                        status = c.getString(5),
+                        notes = c.getString(6) ?: ""
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun addPlan(userId: Int, itemName: String, price: Double, targetMonth: String, priority: String) {
+        val cv = ContentValues().apply {
+            put("user_id", userId)
+            put("item_name", itemName.trim())
+            put("estimated_price", price)
+            put("target_month", targetMonth)
+            put("priority", priority)
+            put("status", "planned")
+        }
+        dbHelper.writableDatabase.insert("purchase_plans", null, cv)
+    }
+
+    fun markPlanPurchased(userId: Int, planId: Int) {
+        val db = dbHelper.writableDatabase
+        var itemName: String? = null
+        var price = 0.0
+        var alreadyPurchased = false
+
+        db.rawQuery(
+            "SELECT item_name, estimated_price, status FROM purchase_plans WHERE id = ? AND user_id = ?",
+            arrayOf(planId.toString(), userId.toString())
+        ).use { c ->
+            if (c.moveToFirst()) {
+                itemName = c.getString(0)
+                price = c.getDouble(1)
+                alreadyPurchased = c.getString(2) == "purchased"
+            }
+        }
+
+        if (itemName != null && !alreadyPurchased) {
+            val cv = ContentValues().apply { put("status", "purchased") }
+            db.update("purchase_plans", cv, "id = ? AND user_id = ?", arrayOf(planId.toString(), userId.toString()))
+            addTransaction(
+                userId = userId,
+                type = "expense",
+                title = "Beli: $itemName",
+                category = "Planning Pembelian",
+                amount = price,
+                date = LocalDate.now().toString()
+            )
+        }
+    }
+
+    fun deletePlan(userId: Int, planId: Int) {
+        dbHelper.writableDatabase.delete(
+            "purchase_plans",
+            "id = ? AND user_id = ?",
+            arrayOf(planId.toString(), userId.toString())
+        )
+    }
+
+    fun getDailyAnalytics(userId: Int, month: String): Pair<List<DailyPointDto>, List<CategoryTotalDto>> {
+        val ym = YearMonth.parse(month)
+        val daysInMonth = ym.lengthOfMonth()
+        val byDay = mutableMapOf<Int, Pair<Double, Double>>()
+        val db = dbHelper.readableDatabase
+
+        db.rawQuery(
+            """
+            SELECT CAST(substr(tx_date, 9, 2) AS INTEGER) AS day,
+                   COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0),
+                   COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0)
+            FROM transactions
+            WHERE user_id = ? AND substr(tx_date, 1, 7) = ?
+            GROUP BY day
+            """.trimIndent(),
+            arrayOf(userId.toString(), month)
+        ).use { c ->
+            while (c.moveToNext()) {
+                byDay[c.getInt(0)] = c.getDouble(1) to c.getDouble(2)
+            }
+        }
+
+        val dailyPoints = (1..daysInMonth).map { d ->
+            val pair = byDay[d] ?: (0.0 to 0.0)
+            DailyPointDto(
+                day = d,
+                date = "$month-${d.toString().padStart(2, '0')}",
+                income = pair.first,
+                expense = pair.second
+            )
+        }
+
+        val categories = mutableListOf<CategoryTotalDto>()
+        db.rawQuery(
+            """
+            SELECT type, category, COALESCE(SUM(amount), 0) AS total
+            FROM transactions
+            WHERE user_id = ? AND substr(tx_date, 1, 7) = ?
+            GROUP BY type, category
+            ORDER BY total DESC
+            """.trimIndent(),
+            arrayOf(userId.toString(), month)
+        ).use { c ->
+            while (c.moveToNext()) {
+                categories.add(CategoryTotalDto(c.getString(0), c.getString(1), c.getDouble(2)))
+            }
+        }
+
+        return dailyPoints to categories
+    }
+
+    fun getMonthlyHistory(userId: Int): List<MonthlyHistoryDto> {
+        val list = mutableListOf<MonthlyHistoryDto>()
+        var runningBalance = 0.0
+        dbHelper.readableDatabase.rawQuery(
+            """
+            SELECT substr(tx_date, 1, 7) AS month,
+                   COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0),
+                   COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0),
+                   COUNT(*)
+            FROM transactions
+            WHERE user_id = ?
+            GROUP BY month
+            ORDER BY month ASC
+            """.trimIndent(),
+            arrayOf(userId.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                val income = c.getDouble(1)
+                val expense = c.getDouble(2)
+                val net = income - expense
+                runningBalance += net
+                list.add(
+                    MonthlyHistoryDto(
+                        month = c.getString(0),
+                        totalIncome = income,
+                        totalExpense = expense,
+                        net = net,
+                        endingBalance = runningBalance,
+                        transactionCount = c.getInt(3)
+                    )
+                )
+            }
+        }
+        return list.reversed()
+    }
+}

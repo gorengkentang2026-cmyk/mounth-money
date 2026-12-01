@@ -1,0 +1,151 @@
+package com.keuangan.bulanan.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.keuangan.bulanan.data.model.TransactionDto
+import com.keuangan.bulanan.viewmodel.formatRupiah
+import java.time.LocalDate
+
+@Composable
+fun TransactionsScreen(
+    transactions: List<TransactionDto>,
+    onAddTransaction: (type: String, title: String, category: String, amount: Double, date: String) -> Unit,
+    onDeleteTransaction: (Int) -> Unit
+) {
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showAddDialog = true }) {
+                Icon(Icons.Default.Add, contentDescription = "Tambah Transaksi")
+            }
+        }
+    ) { padding ->
+        if (transactions.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Belum ada transaksi di bulan ini")
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(transactions, key = { it.id }) { tx ->
+                    val isIncome = tx.type == "income"
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tx.title, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${tx.txDate} • ${tx.category}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = (if (isIncome) "+" else "-") + formatRupiah(tx.amount),
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isIncome) Color(0xFF16A34A) else Color(0xFFDC2626)
+                                )
+                                IconButton(onClick = { onDeleteTransaction(tx.id) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        var type by remember { mutableStateOf("expense") }
+        var title by remember { mutableStateOf("") }
+        var category by remember { mutableStateOf("Umum") }
+        var amountText by remember { mutableStateOf("") }
+        var txDate by remember { mutableStateOf(LocalDate.now().toString()) }
+
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Tambah Transaksi") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = type == "expense",
+                            onClick = { type = "expense" },
+                            label = { Text("Pengeluaran") }
+                        )
+                        FilterChip(
+                            selected = type == "income",
+                            onClick = { type = "income" },
+                            label = { Text("Pemasukan") }
+                        )
+                    }
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Judul") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = { category = it },
+                        label = { Text("Kategori") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it },
+                        label = { Text("Nominal (Rp)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = txDate,
+                        onValueChange = { txDate = it },
+                        label = { Text("Tanggal (YYYY-MM-DD)") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val amount = amountText.toDoubleOrNull() ?: 0.0
+                    if (title.isNotBlank() && amount > 0) {
+                        onAddTransaction(type, title, category, amount, txDate)
+                        showAddDialog = false
+                    }
+                }) { Text("Simpan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) { Text("Batal") }
+            }
+        )
+    }
+}
