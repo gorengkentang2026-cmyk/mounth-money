@@ -1,10 +1,14 @@
 package com.keuangan.bulanan.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,8 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.data.model.TransactionDto
+import com.keuangan.bulanan.ui.components.ThousandSeparatorVisualTransformation
 import com.keuangan.bulanan.viewmodel.formatRupiah
 import java.time.LocalDate
 
@@ -88,55 +94,72 @@ fun TransactionsScreen(
         var type by remember { mutableStateOf("expense") }
         var title by remember { mutableStateOf("") }
         var category by remember { mutableStateOf("Umum") }
-        var amountText by remember { mutableStateOf("") }
+        var amountDigits by remember { mutableStateOf("") }
         var txDate by remember { mutableStateOf(LocalDate.now().toString()) }
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
             title = { Text("Tambah Transaksi") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TypeToggleButton(
+                            label = "Pengeluaran",
                             selected = type == "expense",
+                            activeColor = Color(0xFFDC2626),
                             onClick = { type = "expense" },
-                            label = { Text("Pengeluaran") }
+                            modifier = Modifier.weight(1f)
                         )
-                        FilterChip(
+                        TypeToggleButton(
+                            label = "Pemasukan",
                             selected = type == "income",
+                            activeColor = Color(0xFF16A34A),
                             onClick = { type = "income" },
-                            label = { Text("Pemasukan") }
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
                         label = { Text("Judul") },
-                        singleLine = true
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = category,
                         onValueChange = { category = it },
                         label = { Text("Kategori") },
-                        singleLine = true
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { amountText = it },
+                        value = amountDigits,
+                        onValueChange = { input ->
+                            val clean = input.filter(Char::isDigit).take(13)
+                            amountDigits = clean.trimStart('0').ifEmpty { if (clean.isNotEmpty()) "0" else "" }
+                        },
                         label = { Text("Nominal (Rp)") },
-                        singleLine = true
+                        prefix = { Text("Rp ") },
+                        visualTransformation = ThousandSeparatorVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = txDate,
                         onValueChange = { txDate = it },
                         label = { Text("Tanggal (YYYY-MM-DD)") },
-                        singleLine = true
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val amount = amountText.toDoubleOrNull() ?: 0.0
+                    val amount = amountDigits.toDoubleOrNull() ?: 0.0
                     if (title.isNotBlank() && amount > 0) {
                         onAddTransaction(type, title, category, amount, txDate)
                         showAddDialog = false
@@ -147,5 +170,49 @@ fun TransactionsScreen(
                 TextButton(onClick = { showAddDialog = false }) { Text("Batal") }
             }
         )
+    }
+}
+
+@Composable
+private fun TypeToggleButton(
+    label: String,
+    selected: Boolean,
+    activeColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(44.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) activeColor else MaterialTheme.colorScheme.surface,
+        contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) activeColor else MaterialTheme.colorScheme.outline
+        ),
+        shadowElevation = if (selected) 0.dp else 3.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+        }
     }
 }

@@ -129,7 +129,7 @@ private fun KeuanganTopBar(
     onToggleTheme: () -> Unit
 ) {
     TopAppBar(
-        title = { Text("Keuangan ($selectedMonth)") },
+        title = { Text("Finansialku ($selectedMonth)") },
         actions = {
             IconButton(onClick = onPrevMonth) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Bulan Sebelumnya")

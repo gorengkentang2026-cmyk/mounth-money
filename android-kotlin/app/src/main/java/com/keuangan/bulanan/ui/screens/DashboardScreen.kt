@@ -70,7 +70,10 @@ fun DashboardScreen(state: UiState) {
             modifier = Modifier.fillMaxWidth()
         )
 
-        MonthlyIncomeExpenseChart(days = state.dailyPoints)
+        MonthlyIncomeExpenseChart(
+            days = state.dailyPoints,
+            monthlyHistory = state.monthlyHistory
+        )
 
         if (state.categories.isNotEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {

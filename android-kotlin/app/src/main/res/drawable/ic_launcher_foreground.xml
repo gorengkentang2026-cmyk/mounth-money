@@ -1,0 +1,27 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Wallet body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,36 C28,32.7 30.7,30 34,30 L72,30 C75.3,30 78,32.7 78,36 L78,72 C78,75.3 75.3,78 72,78 L34,78 C30.7,78 28,75.3 28,72 Z" />
+    <!-- Rising chart bars inside wallet -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M37,66 L43,66 L43,54 L37,54 Z" />
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M47,66 L53,66 L53,46 L47,46 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M57,66 L63,66 L63,39 L57,39 Z" />
+    <!-- Gold coin clasp -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M68,48 A7,7 0 1,0 68,62 A7,7 0 1,0 68,48 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M67,52 L69,52 L69,58 L67,58 Z" />
+</vector>

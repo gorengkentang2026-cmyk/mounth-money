@@ -33,7 +33,7 @@ fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Keuangan Bulanan",
+            text = "Finansialku",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )

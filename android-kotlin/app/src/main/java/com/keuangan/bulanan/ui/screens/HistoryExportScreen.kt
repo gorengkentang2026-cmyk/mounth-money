@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.keuangan.bulanan.BuildConfig
 import com.keuangan.bulanan.data.model.MonthlyHistoryDto
 import com.keuangan.bulanan.data.model.UserDto
 import com.keuangan.bulanan.viewmodel.formatRupiah
@@ -51,6 +52,7 @@ fun HistoryExportScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Tampilan & Akun", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Finansialku v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text("Pengguna: ${user?.name ?: "-"} (${user?.email ?: "-"})", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("system" to "Sistem", "light" to "Terang", "dark" to "Gelap").forEach { (mode, label) ->

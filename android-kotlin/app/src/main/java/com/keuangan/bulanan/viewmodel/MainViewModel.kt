@@ -262,8 +262,5 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-fun formatRupiah(amount: Double): String {
-    val nf = NumberFormat.getCurrencyInstance(Locale("id", "ID"))
-    nf.maximumFractionDigits = 0
-    return nf.format(amount)
-}
+fun formatRupiah(amount: Double): String =
+    com.keuangan.bulanan.ui.components.formatRupiahDots(amount)

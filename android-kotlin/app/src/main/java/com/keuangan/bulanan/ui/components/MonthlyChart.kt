@@ -4,10 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -16,48 +14,78 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.data.model.DailyPointDto
+import com.keuangan.bulanan.data.model.MonthlyHistoryDto
 import kotlin.math.max
 
 @Composable
 fun MonthlyIncomeExpenseChart(
     days: List<DailyPointDto>,
+    monthlyHistory: List<MonthlyHistoryDto>,
     modifier: Modifier = Modifier
 ) {
+    var mode by remember { mutableStateOf("daily") } // "daily" or "monthly"
     val incomeColor = Color(0xFF22C55E)
     val expenseColor = Color(0xFFEF4444)
     val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
 
+    val monthlyChronological = remember(monthlyHistory) {
+        monthlyHistory.sortedBy { it.month }.takeLast(12)
+    }
+
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Grafik Pemasukan & Pengeluaran (1 Bulan)",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (mode == "daily") "Grafik Per Hari" else "Grafik Per Bulan",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = mode == "daily",
+                        onClick = { mode = "daily" },
+                        label = { Text("Per Hari") }
+                    )
+                    FilterChip(
+                        selected = mode == "monthly",
+                        onClick = { mode = "monthly" },
+                        label = { Text("Per Bulan") }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 LegendItem(color = incomeColor, label = "Pemasukan")
                 LegendItem(color = expenseColor, label = "Pengeluaran")
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (days.isEmpty()) {
-                Text("Belum ada data grafik bulan ini", style = MaterialTheme.typography.bodySmall)
+            val bars: List<Triple<String, Double, Double>> = if (mode == "daily") {
+                days.map { Triple(it.day.toString(), it.income, it.expense) }
             } else {
-                val maxVal = max(
-                    1.0,
-                    days.maxOf { max(it.income, it.expense) }
+                monthlyChronological.map { Triple(it.month, it.totalIncome, it.totalExpense) }
+            }
+
+            if (bars.isEmpty()) {
+                Text(
+                    text = if (mode == "daily") "Belum ada data grafik harian" else "Belum ada data grafik bulanan",
+                    style = MaterialTheme.typography.bodySmall
                 )
+            } else {
+                val maxVal = max(1.0, bars.maxOf { max(it.second, it.third) })
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp)
                 ) {
                     val chartHeight = size.height - 16f
-                    val groupWidth = size.width / days.size.coerceAtLeast(1)
-                    val barWidth = (groupWidth * 0.36f).coerceAtLeast(2f)
+                    val groupWidth = size.width / bars.size.coerceAtLeast(1)
+                    val barWidth = (groupWidth * 0.36f).coerceIn(2f, 28f)
 
-                    // Horizontal guide lines
                     for (i in 0..3) {
                         val y = chartHeight * (i / 3f)
                         drawLine(
@@ -68,10 +96,10 @@ fun MonthlyIncomeExpenseChart(
                         )
                     }
 
-                    days.forEachIndexed { index, point ->
+                    bars.forEachIndexed { index, (_, inc, exp) ->
                         val baseX = index * groupWidth
-                        val incH = ((point.income / maxVal) * chartHeight).toFloat()
-                        val expH = ((point.expense / maxVal) * chartHeight).toFloat()
+                        val incH = ((inc / maxVal) * chartHeight).toFloat()
+                        val expH = ((exp / maxVal) * chartHeight).toFloat()
 
                         if (incH > 0f) {
                             drawRect(
@@ -93,9 +121,19 @@ fun MonthlyIncomeExpenseChart(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Tgl 1", style = MaterialTheme.typography.labelSmall)
-                    Text("Tgl ${days.size / 2}", style = MaterialTheme.typography.labelSmall)
-                    Text("Tgl ${days.size}", style = MaterialTheme.typography.labelSmall)
+                    if (mode == "daily") {
+                        Text("Tgl 1", style = MaterialTheme.typography.labelSmall)
+                        Text("Tgl ${bars.size / 2}", style = MaterialTheme.typography.labelSmall)
+                        Text("Tgl ${bars.size}", style = MaterialTheme.typography.labelSmall)
+                    } else {
+                        Text(bars.first().first, style = MaterialTheme.typography.labelSmall)
+                        if (bars.size > 2) {
+                            Text(bars[bars.size / 2].first, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (bars.size > 1) {
+                            Text(bars.last().first, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
             }
         }

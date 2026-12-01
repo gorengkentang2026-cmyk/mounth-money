@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import com.keuangan.bulanan.BuildConfig
 import com.keuangan.bulanan.data.model.PurchasePlanDto
 import com.keuangan.bulanan.data.model.SummaryResponse
 import com.keuangan.bulanan.data.model.TransactionDto
@@ -14,6 +15,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.math.max
 
 object LocalExportService {
 
@@ -26,7 +28,7 @@ object LocalExportService {
         plans: List<PurchasePlanDto>
     ): File {
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(exportDir, "laporan_keuangan_${month}.pdf")
+        val file = File(exportDir, "slip_finansialku_${month}.pdf")
 
         val doc = PdfDocument()
         val pageWidth = 595
@@ -35,87 +37,166 @@ object LocalExportService {
         var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
         var canvas = page.canvas
 
-        val titlePaint = Paint().apply {
-            color = Color.parseColor("#1E3A8A")
-            textSize = 18f
+        val bannerPaint = Paint().apply { color = Color.parseColor("#1E3A8A") }
+        val incomeHeaderPaint = Paint().apply { color = Color.parseColor("#166534") }
+        val expenseHeaderPaint = Paint().apply { color = Color.parseColor("#991B1B") }
+        val boxBorderPaint = Paint().apply {
+            color = Color.parseColor("#CBD5E1")
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+        }
+        val netBoxPaint = Paint().apply { color = Color.parseColor("#EFF6FF") }
+
+        val whiteTitlePaint = Paint().apply {
+            color = Color.WHITE
+            textSize = 15f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val headerPaint = Paint().apply {
-            color = Color.BLACK
-            textSize = 13f
+        val whiteSubPaint = Paint().apply {
+            color = Color.parseColor("#DBEAFE")
+            textSize = 10f
+        }
+        val sectionTitlePaint = Paint().apply {
+            color = Color.WHITE
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val labelBoldPaint = Paint().apply {
+            color = Color.parseColor("#0F172A")
+            textSize = 10f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val bodyPaint = Paint().apply {
-            color = Color.DKGRAY
-            textSize = 10f
+            color = Color.parseColor("#334155")
+            textSize = 9.5f
         }
-        val linePaint = Paint().apply {
-            color = Color.LTGRAY
-            strokeWidth = 1f
+        val rightBodyPaint = Paint().apply {
+            color = Color.parseColor("#0F172A")
+            textSize = 9.5f
+            textAlign = Paint.Align.RIGHT
+        }
+        val rightBoldPaint = Paint().apply {
+            color = Color.parseColor("#0F172A")
+            textSize = 10f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.RIGHT
         }
 
-        var y = 48f
-        fun ensureSpace(needed: Float = 24f) {
-            if (y + needed > pageHeight - 40) {
+        // Top Payslip Banner
+        canvas.drawRect(32f, 32f, pageWidth - 32f, 84f, bannerPaint)
+        canvas.drawText("FINANSIALKU - SLIP LAPORAN KEUANGAN", 44f, 56f, whiteTitlePaint)
+        canvas.drawText("Periode: $month   |   Versi ${BuildConfig.VERSION_NAME}", 44f, 73f, whiteSubPaint)
+
+        // User Info Box
+        canvas.drawRect(32f, 92f, pageWidth - 32f, 134f, boxBorderPaint)
+        canvas.drawText("Nama   : ${user.name}", 44f, 109f, labelBoldPaint)
+        canvas.drawText("Email  : ${user.email}", 44f, 124f, bodyPaint)
+        canvas.drawText("Saldo Keseluruhan: ${formatRupiah(summary.totalBalance)}", pageWidth - 44f, 117f, rightBoldPaint)
+
+        val incomes = transactions.filter { it.type == "income" }
+        val expenses = transactions.filter { it.type == "expense" }
+
+        val leftX = 32f
+        val leftRightX = 290f
+        val rightX = 305f
+        val rightRightX = 563f
+
+        var y = 148f
+
+        fun drawColumnHeaders(topY: Float) {
+            canvas.drawRect(leftX, topY, leftRightX, topY + 22f, incomeHeaderPaint)
+            canvas.drawText("A. PEMASUKAN (PENDAPATAN)", leftX + 8f, topY + 15f, sectionTitlePaint)
+
+            canvas.drawRect(rightX, topY, rightRightX, topY + 22f, expenseHeaderPaint)
+            canvas.drawText("B. PENGELUARAN (BIAYA)", rightX + 8f, topY + 15f, sectionTitlePaint)
+        }
+
+        drawColumnHeaders(y)
+        y += 34f
+
+        val maxRows = max(max(incomes.size, expenses.size), 1)
+        for (i in 0 until maxRows) {
+            if (y > pageHeight - 130f) {
                 doc.finishPage(page)
                 pageNum++
                 page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
                 canvas = page.canvas
-                y = 48f
+                y = 40f
+                drawColumnHeaders(y)
+                y += 34f
             }
-        }
 
-        canvas.drawText("Laporan Keuangan Bulanan ($month)", 36f, y, titlePaint)
-        y += 20f
-        canvas.drawText("Pengguna: ${user.name} (${user.email})", 36f, y, bodyPaint)
-        y += 24f
+            if (i < incomes.size) {
+                val inc = incomes[i]
+                canvas.drawText("${inc.txDate.takeLast(5)} ${inc.title.take(20)}", leftX + 6f, y, bodyPaint)
+                canvas.drawText(formatRupiah(inc.amount), leftRightX - 6f, y, rightBodyPaint)
+            } else if (i == 0 && incomes.isEmpty()) {
+                canvas.drawText("- Tidak ada pemasukan -", leftX + 6f, y, bodyPaint)
+            }
 
-        canvas.drawText("Ringkasan Keuangan", 36f, y, headerPaint)
-        y += 16f
-        listOf(
-            "Saldo Keseluruhan: ${formatRupiah(summary.totalBalance)}",
-            "Total Pemasukan ($month): ${formatRupiah(summary.monthIncome)}",
-            "Total Pengeluaran ($month): ${formatRupiah(summary.monthExpense)}",
-            "Arus Kas Bersih ($month): ${formatRupiah(summary.monthNet)}",
-            "Total Planning ($month): ${formatRupiah(summary.plannedTotal)}"
-        ).forEach { line ->
-            canvas.drawText(line, 40f, y, bodyPaint)
-            y += 15f
-        }
+            if (i < expenses.size) {
+                val exp = expenses[i]
+                canvas.drawText("${exp.txDate.takeLast(5)} ${exp.title.take(20)}", rightX + 6f, y, bodyPaint)
+                canvas.drawText(formatRupiah(exp.amount), rightRightX - 6f, y, rightBodyPaint)
+            } else if (i == 0 && expenses.isEmpty()) {
+                canvas.drawText("- Tidak ada pengeluaran -", rightX + 6f, y, bodyPaint)
+            }
 
-        y += 12f
-        canvas.drawLine(36f, y, pageWidth - 36f, y, linePaint)
-        y += 20f
-
-        canvas.drawText("Daftar Transaksi", 36f, y, headerPaint)
-        y += 16f
-        if (transactions.isEmpty()) {
-            canvas.drawText("Belum ada transaksi bulan ini.", 40f, y, bodyPaint)
             y += 16f
-        } else {
-            transactions.forEach { tx ->
-                ensureSpace(18f)
-                val tipe = if (tx.type == "income") "Masuk" else "Keluar"
-                val line = "${tx.txDate} | $tipe | ${tx.title.take(26)} | ${tx.category} | ${formatRupiah(tx.amount)}"
-                canvas.drawText(line, 40f, y, bodyPaint)
-                y += 15f
-            }
         }
 
-        y += 12f
-        ensureSpace(40f)
-        canvas.drawLine(36f, y, pageWidth - 36f, y, linePaint)
-        y += 20f
+        // Subtotals row like a payslip
+        y += 4f
+        canvas.drawLine(leftX, y, leftRightX, y, boxBorderPaint)
+        canvas.drawLine(rightX, y, rightRightX, y, boxBorderPaint)
+        y += 15f
 
-        canvas.drawText("Planning Pembelian", 36f, y, headerPaint)
+        canvas.drawText("TOTAL PEMASUKAN", leftX + 6f, y, labelBoldPaint)
+        canvas.drawText(formatRupiah(summary.monthIncome), leftRightX - 6f, y, rightBoldPaint)
+
+        canvas.drawText("TOTAL PENGELUARAN", rightX + 6f, y, labelBoldPaint)
+        canvas.drawText(formatRupiah(summary.monthExpense), rightRightX - 6f, y, rightBoldPaint)
+
+        // Net Cashflow Summary Box
+        y += 18f
+        if (y > pageHeight - 110f) {
+            doc.finishPage(page)
+            pageNum++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+            canvas = page.canvas
+            y = 40f
+        }
+
+        canvas.drawRect(32f, y, pageWidth - 32f, y + 40f, netBoxPaint)
+        canvas.drawRect(32f, y, pageWidth - 32f, y + 40f, boxBorderPaint)
+        canvas.drawText("PENERIMAAN BERSIH BULAN $month (Pemasukan - Pengeluaran)", 44f, y + 16f, labelBoldPaint)
+        canvas.drawText(formatRupiah(summary.monthNet), pageWidth - 44f, y + 16f, rightBoldPaint)
+        canvas.drawText("Saldo Akhir Keseluruhan: ${formatRupiah(summary.totalBalance)}", 44f, y + 32f, bodyPaint)
+
+        // Purchase Planning Section
+        y += 58f
+        if (y > pageHeight - 80f) {
+            doc.finishPage(page)
+            pageNum++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+            canvas = page.canvas
+            y = 40f
+        }
+        canvas.drawText("C. PLANNING PEMBELIAN ($month)", 32f, y, labelBoldPaint)
         y += 16f
         if (plans.isEmpty()) {
-            canvas.drawText("Belum ada planning pembelian bulan ini.", 40f, y, bodyPaint)
+            canvas.drawText("- Belum ada planning pembelian bulan ini -", 36f, y, bodyPaint)
         } else {
             plans.forEach { p ->
-                ensureSpace(18f)
-                val line = "${p.itemName.take(30)} | ${formatRupiah(p.estimatedPrice)} | Prioritas: ${p.priority} | ${p.status}"
-                canvas.drawText(line, 40f, y, bodyPaint)
+                if (y > pageHeight - 40f) {
+                    doc.finishPage(page)
+                    pageNum++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+                    canvas = page.canvas
+                    y = 40f
+                }
+                canvas.drawText("• ${p.itemName.take(36)} (${p.priority} / ${p.status})", 36f, y, bodyPaint)
+                canvas.drawText(formatRupiah(p.estimatedPrice), pageWidth - 36f, y, rightBodyPaint)
                 y += 15f
             }
         }
@@ -135,10 +216,10 @@ object LocalExportService {
         plans: List<PurchasePlanDto>
     ): File {
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(exportDir, "laporan_keuangan_${month}.xlsx")
+        val file = File(exportDir, "finansialku_${month}.xlsx")
 
         val sheet1Rows = listOf(
-            listOf("Laporan Keuangan Bulanan", month),
+            listOf("Finansialku - Laporan Keuangan Bulanan", month),
             listOf("Pengguna", "${user.name} (${user.email})"),
             listOf("Keterangan", "Nilai (Rp)"),
             listOf("Saldo Keseluruhan", summary.totalBalance),
