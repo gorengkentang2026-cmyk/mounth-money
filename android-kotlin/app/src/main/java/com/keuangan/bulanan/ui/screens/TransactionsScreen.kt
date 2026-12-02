@@ -1,5 +1,6 @@
 package com.keuangan.bulanan.ui.screens
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,27 +10,32 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.data.model.TransactionDto
 import com.keuangan.bulanan.ui.components.ThousandSeparatorVisualTransformation
+import com.keuangan.bulanan.ui.theme.AppStrings
 import com.keuangan.bulanan.viewmodel.formatRupiah
 import java.time.LocalDate
 
 @Composable
 fun TransactionsScreen(
     transactions: List<TransactionDto>,
+    strings: AppStrings,
     onAddTransaction: (type: String, title: String, category: String, amount: Double, date: String) -> Unit,
     onDeleteTransaction: (Int) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Scaffold(
         floatingActionButton = {
@@ -107,13 +113,13 @@ fun TransactionsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TypeToggleButton(
-                            label = "Pengeluaran",
+                            label = strings.expense,
                             selected = type == "expense",
                             onClick = { type = "expense" },
                             modifier = Modifier.weight(1f)
                         )
                         TypeToggleButton(
-                            label = "Pemasukan",
+                            label = strings.income,
                             selected = type == "income",
                             onClick = { type = "income" },
                             modifier = Modifier.weight(1f)
@@ -146,13 +152,23 @@ fun TransactionsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = txDate,
-                        onValueChange = { txDate = it },
-                        label = { Text("Tanggal (YYYY-MM-DD)") },
-                        singleLine = true,
+                    OutlinedButton(
+                        onClick = {
+                            val d = runCatching { LocalDate.parse(txDate) }.getOrElse { LocalDate.now() }
+                            DatePickerDialog(
+                                context,
+                                { _, y, m, day -> txDate = LocalDate.of(y, m + 1, day).toString() },
+                                d.year,
+                                d.monthValue - 1,
+                                d.dayOfMonth
+                            ).show()
+                        },
                         modifier = Modifier.fillMaxWidth()
-                    )
+                    ) {
+                        Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(txDate)
+                    }
                 }
             },
             confirmButton = {

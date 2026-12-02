@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.data.model.DailyPointDto
 import com.keuangan.bulanan.data.model.MonthlyHistoryDto
+import com.keuangan.bulanan.ui.theme.AppStrings
 import com.keuangan.bulanan.viewmodel.formatRupiah
 import kotlin.math.max
 
@@ -24,6 +25,7 @@ import kotlin.math.max
 fun MonthlyIncomeExpenseChart(
     days: List<DailyPointDto>,
     monthlyHistory: List<MonthlyHistoryDto>,
+    strings: AppStrings,
     modifier: Modifier = Modifier
 ) {
     var mode by remember { mutableStateOf("daily") }
@@ -52,7 +54,7 @@ fun MonthlyIncomeExpenseChart(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (mode == "daily") "Grafik Per Hari" else "Grafik Per Bulan",
+                    text = if (mode == "daily") strings.dailyChart else strings.monthlyChart,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -60,20 +62,20 @@ fun MonthlyIncomeExpenseChart(
                     FilterChip(
                         selected = mode == "daily",
                         onClick = { mode = "daily" },
-                        label = { Text("Per Hari") }
+                        label = { Text(strings.perDay) }
                     )
                     FilterChip(
                         selected = mode == "monthly",
                         onClick = { mode = "monthly" },
-                        label = { Text("Per Bulan") }
+                        label = { Text(strings.perMonth) }
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LegendItem(color = incomeColor, label = "Pemasukan")
-                LegendItem(color = expenseColor, label = "Pengeluaran")
+                LegendItem(color = incomeColor, label = strings.income)
+                LegendItem(color = expenseColor, label = strings.expense)
             }
 
             // Detail box for tapped bar (or latest non-zero bar hint)

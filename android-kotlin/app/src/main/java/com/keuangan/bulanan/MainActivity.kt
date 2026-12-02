@@ -1,6 +1,8 @@
 package com.keuangan.bulanan
 
+import android.accounts.AccountManager
 import android.app.Activity
+import android.app.DatePickerDialog
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,8 +22,11 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.keuangan.bulanan.ui.screens.*
+import com.keuangan.bulanan.ui.theme.AppStrings
 import com.keuangan.bulanan.ui.theme.KeuanganTheme
+import com.keuangan.bulanan.ui.theme.stringsFor
 import com.keuangan.bulanan.viewmodel.MainViewModel
+import java.time.LocalDate
 import java.time.YearMonth
 
 class MainActivity : ComponentActivity() {
@@ -31,11 +36,39 @@ class MainActivity : ComponentActivity() {
             val vm: MainViewModel = viewModel()
             val state by vm.uiState.collectAsState()
             val themeMode by vm.themeMode.collectAsState()
+            val lang by vm.lang.collectAsState()
+            val strings = remember(lang) { stringsFor(lang) }
             val context = LocalContext.current
             val snackbarHostState = remember { SnackbarHostState() }
 
             var linkGoogleMode by remember { mutableStateOf(false) }
             var showDateRangeDialog by remember { mutableStateOf(false) }
+
+            val accountPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                if (result.resultCode == Activity.RESULT_OK) {
+                    val email = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+                    if (!email.isNullOrBlank()) {
+                        val googleId = "google:${email.trim().lowercase()}"
+                        val name = email.substringBefore("@")
+                        if (linkGoogleMode) {
+                            vm.linkGoogleAccount(googleId, email, "")
+                        } else {
+                            vm.loginWithGoogle(googleId, email, name, "")
+                        }
+                    } else {
+                        vm.reportError("Email akun Google tidak ditemukan.")
+                    }
+                }
+            }
+
+            fun launchDeviceGoogleAccountPicker() {
+                val intent = AccountManager.newChooseAccountIntent(
+                    null, null, arrayOf("com.google"), null, null, null, null
+                )
+                accountPickerLauncher.launch(intent)
+            }
 
             val googleLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
@@ -46,10 +79,10 @@ class MainActivity : ComponentActivity() {
                         .onSuccess { account ->
                             val email = account.email
                             if (email.isNullOrBlank()) {
-                                vm.reportError("Gagal membaca email dari Akun Google.")
+                                launchDeviceGoogleAccountPicker()
                                 return@onSuccess
                             }
-                            val googleId = account.id ?: "google:$email"
+                            val googleId = account.id ?: "google:${email.trim().lowercase()}"
                             val name = account.displayName ?: email.substringBefore("@")
                             val avatar = account.photoUrl?.toString() ?: ""
                             if (linkGoogleMode) {
@@ -60,15 +93,15 @@ class MainActivity : ComponentActivity() {
                         }
                         .onFailure { e ->
                             val code = (e as? ApiException)?.statusCode
-                            val detail = if (code == 10) {
-                                "Google Sign-In belum terdaftar SHA-1 di Google Cloud Console (kode 10)."
+                            if (code == 10 || code == 12500 || code == 7) {
+                                // Fallback otomatis ke pemilih Akun Google bawaan Android (tanpa butuh SHA-1 Cloud Console)
+                                launchDeviceGoogleAccountPicker()
                             } else {
-                                "Login Google gagal (kode ${code ?: "-"}): ${e.localizedMessage ?: "dibatalkan"}"
+                                vm.reportError("Login Google gagal (kode ${code ?: "-"}): ${e.localizedMessage ?: "dibatalkan"}")
                             }
-                            vm.reportError(detail)
                         }
                 } else {
-                    vm.reportError("Login Google dibatalkan.")
+                    launchDeviceGoogleAccountPicker()
                 }
             }
 
@@ -120,8 +153,11 @@ class MainActivity : ComponentActivity() {
                     if (state.user == null) {
                         Box(modifier = Modifier.padding(innerPadding)) {
                             AuthScreen(
+                                strings = strings,
+                                currentLang = lang,
                                 isLoading = state.isLoading,
                                 error = state.error,
+                                onLanguageChange = vm::setLang,
                                 onLogin = vm::login,
                                 onRegister = vm::register,
                                 onGoogleSignInClick = { launchGoogleSignIn(isLinking = false) }
@@ -130,6 +166,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         MainLoggedInContent(
                             vm = vm,
+                            strings = strings,
+                            currentLang = lang,
                             themeMode = themeMode,
                             onLinkGoogle = { launchGoogleSignIn(isLinking = true) },
                             onOpenDateFilter = { showDateRangeDialog = true },
@@ -142,15 +180,24 @@ class MainActivity : ComponentActivity() {
                     var startInput by remember(state.startDate) { mutableStateOf(state.startDate) }
                     var endInput by remember(state.endDate) { mutableStateOf(state.endDate) }
 
+                    fun openCalendar(initialDate: String, onPicked: (String) -> Unit) {
+                        val d = runCatching { LocalDate.parse(initialDate) }.getOrElse { LocalDate.now() }
+                        DatePickerDialog(
+                            context,
+                            { _, y, m, day ->
+                                onPicked(LocalDate.of(y, m + 1, day).toString())
+                            },
+                            d.year,
+                            d.monthValue - 1,
+                            d.dayOfMonth
+                        ).show()
+                    }
+
                     AlertDialog(
                         onDismissRequest = { showDateRangeDialog = false },
-                        title = { Text("Pilih Rentang Tanggal") },
+                        title = { Text(strings.dateRangeTitle) },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    "Contoh: 2026-11-25 sampai 2026-12-24",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = {
@@ -158,39 +205,41 @@ class MainActivity : ComponentActivity() {
                                             showDateRangeDialog = false
                                         },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text("Bulan Ini") }
+                                    ) { Text(strings.thisMonth) }
                                     OutlinedButton(
                                         onClick = {
                                             vm.selectPaydayCycle()
                                             showDateRangeDialog = false
                                         },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text("Tgl 25 - 24") }
+                                    ) { Text(strings.paydayCycle) }
                                 }
-                                OutlinedTextField(
-                                    value = startInput,
-                                    onValueChange = { startInput = it },
-                                    label = { Text("Dari Tanggal (YYYY-MM-DD)") },
-                                    singleLine = true,
+                                OutlinedButton(
+                                    onClick = { openCalendar(startInput) { startInput = it } },
                                     modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = endInput,
-                                    onValueChange = { endInput = it },
-                                    label = { Text("Sampai Tanggal (YYYY-MM-DD)") },
-                                    singleLine = true,
+                                ) {
+                                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("${strings.fromDate}: $startInput")
+                                }
+                                OutlinedButton(
+                                    onClick = { openCalendar(endInput) { endInput = it } },
                                     modifier = Modifier.fillMaxWidth()
-                                )
+                                ) {
+                                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("${strings.toDate}: $endInput")
+                                }
                             }
                         },
                         confirmButton = {
                             Button(onClick = {
                                 vm.selectDateRange(startInput.trim(), endInput.trim())
                                 showDateRangeDialog = false
-                            }) { Text("Terapkan") }
+                            }) { Text(strings.apply) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showDateRangeDialog = false }) { Text("Batal") }
+                            TextButton(onClick = { showDateRangeDialog = false }) { Text(strings.cancel) }
                         }
                     )
                 }
@@ -237,6 +286,8 @@ private fun KeuanganTopBar(
 @Composable
 private fun MainLoggedInContent(
     vm: MainViewModel,
+    strings: AppStrings,
+    currentLang: String,
     themeMode: String,
     onLinkGoogle: () -> Unit,
     onOpenDateFilter: () -> Unit,
@@ -260,11 +311,11 @@ private fun MainLoggedInContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Periode: ${state.startDate} s/d ${state.endDate}",
+                    text = "${strings.periodLabel}: ${state.startDate} s/d ${state.endDate}",
                     style = MaterialTheme.typography.labelMedium
                 )
                 Text(
-                    text = "Ubah Tanggal",
+                    text = strings.changeDate,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -273,9 +324,10 @@ private fun MainLoggedInContent(
 
         Box(modifier = Modifier.weight(1f)) {
             when (selectedTab) {
-                0 -> DashboardScreen(state = state)
+                0 -> DashboardScreen(state = state, strings = strings)
                 1 -> TransactionsScreen(
                     transactions = state.transactions,
+                    strings = strings,
                     onAddTransaction = vm::addTransaction,
                     onDeleteTransaction = vm::deleteTransaction
                 )
@@ -287,12 +339,15 @@ private fun MainLoggedInContent(
                 )
                 3 -> HistoryExportScreen(
                     user = state.user,
+                    strings = strings,
+                    currentLang = currentLang,
                     selectedMonth = "${state.startDate} s/d ${state.endDate}",
                     themeMode = themeMode,
                     history = state.monthlyHistory,
                     onDownloadExcel = { vm.downloadAndOpenExport(isExcel = true) },
                     onDownloadPdf = { vm.downloadAndOpenExport(isExcel = false) },
                     onThemeChange = vm::setThemeMode,
+                    onLanguageChange = vm::setLang,
                     onLinkGoogle = onLinkGoogle,
                     onLogout = vm::logout
                 )
@@ -303,26 +358,26 @@ private fun MainLoggedInContent(
             NavigationBarItem(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                icon = { Icon(Icons.Default.Home, contentDescription = "Ringkasan") },
-                label = { Text("Ringkasan") }
+                icon = { Icon(Icons.Default.Home, contentDescription = strings.navSummary) },
+                label = { Text(strings.navSummary) }
             )
             NavigationBarItem(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                icon = { Icon(Icons.Default.List, contentDescription = "Transaksi") },
-                label = { Text("Transaksi") }
+                icon = { Icon(Icons.Default.List, contentDescription = strings.navTransactions) },
+                label = { Text(strings.navTransactions) }
             )
             NavigationBarItem(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
-                icon = { Icon(Icons.Default.ShoppingCart, contentDescription = "Planning") },
-                label = { Text("Planning") }
+                icon = { Icon(Icons.Default.ShoppingCart, contentDescription = strings.navPlanning) },
+                label = { Text(strings.navPlanning) }
             )
             NavigationBarItem(
                 selected = selectedTab == 3,
                 onClick = { selectedTab = 3 },
-                icon = { Icon(Icons.Default.History, contentDescription = "Riwayat") },
-                label = { Text("Riwayat") }
+                icon = { Icon(Icons.Default.History, contentDescription = strings.navHistory) },
+                label = { Text(strings.navHistory) }
             )
         }
     }

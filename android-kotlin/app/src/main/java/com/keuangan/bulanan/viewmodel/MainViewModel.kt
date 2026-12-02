@@ -39,6 +39,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val themeMode: StateFlow<String> = prefs.themeFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, "system"
     )
+    val lang: StateFlow<String> = prefs.langFlow.stateIn(
+        viewModelScope, SharingStarted.Eagerly, "id"
+    )
     private val userIdFlow: StateFlow<Int?> = prefs.userIdFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, null
     )
@@ -78,6 +81,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (uid != null) {
                 withContext(Dispatchers.IO) { repo.updateThemeMode(uid, mode) }
             }
+        }
+    }
+
+    fun setLang(newLang: String) {
+        viewModelScope.launch {
+            prefs.saveLang(newLang)
         }
     }
 

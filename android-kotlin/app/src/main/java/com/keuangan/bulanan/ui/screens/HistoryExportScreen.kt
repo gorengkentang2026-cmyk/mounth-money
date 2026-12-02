@@ -12,17 +12,21 @@ import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.BuildConfig
 import com.keuangan.bulanan.data.model.MonthlyHistoryDto
 import com.keuangan.bulanan.data.model.UserDto
+import com.keuangan.bulanan.ui.theme.AppStrings
 import com.keuangan.bulanan.viewmodel.formatRupiah
 
 @Composable
 fun HistoryExportScreen(
     user: UserDto?,
+    strings: AppStrings,
+    currentLang: String,
     selectedMonth: String,
     themeMode: String,
     history: List<MonthlyHistoryDto>,
     onDownloadExcel: () -> Unit,
     onDownloadPdf: () -> Unit,
     onThemeChange: (String) -> Unit,
+    onLanguageChange: (String) -> Unit,
     onLinkGoogle: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -35,13 +39,13 @@ fun HistoryExportScreen(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Export Laporan ($selectedMonth)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("${strings.exportReport} ($selectedMonth)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(onClick = onDownloadExcel, modifier = Modifier.weight(1f)) {
-                            Text("Download Excel")
+                            Text(strings.downloadExcel)
                         }
                         OutlinedButton(onClick = onDownloadPdf, modifier = Modifier.weight(1f)) {
-                            Text("Download PDF")
+                            Text(strings.downloadPdf)
                         }
                     }
                 }
@@ -51,11 +55,11 @@ fun HistoryExportScreen(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Tampilan & Akun", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(strings.appearanceAndAccount, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Finansialku v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("Pengguna: ${user?.name ?: "-"} (${user?.email ?: "-"})", style = MaterialTheme.typography.bodySmall)
+                    Text("${user?.name ?: "-"} (${user?.email ?: "-"})", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("system" to "Sistem", "light" to "Terang", "dark" to "Gelap").forEach { (mode, label) ->
+                        listOf("system" to strings.systemTheme, "light" to strings.lightTheme, "dark" to strings.darkTheme).forEach { (mode, label) ->
                             FilterChip(
                                 selected = themeMode == mode,
                                 onClick = { onThemeChange(mode) },
@@ -63,15 +67,27 @@ fun HistoryExportScreen(
                             )
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = currentLang == "id",
+                            onClick = { onLanguageChange("id") },
+                            label = { Text("Indonesia") }
+                        )
+                        FilterChip(
+                            selected = currentLang == "en",
+                            onClick = { onLanguageChange("en") },
+                            label = { Text("English") }
+                        )
+                    }
                     if (user?.googleLinked == true) {
                         Text(
-                            "Terhubung ke Google: ${user.email}",
+                            "${strings.connectedGoogle}: ${user.email}",
                             color = Color(0xFF16A34A),
                             style = MaterialTheme.typography.bodySmall
                         )
                     } else {
                         OutlinedButton(onClick = onLinkGoogle, modifier = Modifier.fillMaxWidth()) {
-                            Text("Sambungkan dengan Akun Google")
+                            Text(strings.linkGoogle)
                         }
                     }
                     Button(
@@ -79,30 +95,30 @@ fun HistoryExportScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Keluar / Ganti Akun")
+                        Text(strings.logoutBtn)
                     }
                 }
             }
         }
 
         item {
-            Text("Riwayat Bulanan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(strings.monthlyHistory, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
 
         if (history.isEmpty()) {
-            item { Text("Belum ada riwayat transaksi bulanan.") }
+            item { Text(strings.emptyHistory) }
         } else {
             items(history, key = { it.month }) { item ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(item.month, fontWeight = FontWeight.Bold)
-                            Text("Saldo Akhir: ${formatRupiah(item.endingBalance)}", fontWeight = FontWeight.Bold)
+                            Text(formatRupiah(item.endingBalance), fontWeight = FontWeight.Bold)
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Masuk: ${formatRupiah(item.totalIncome)}", color = Color(0xFF16A34A), style = MaterialTheme.typography.bodySmall)
-                            Text("Keluar: ${formatRupiah(item.totalExpense)}", color = Color(0xFFDC2626), style = MaterialTheme.typography.bodySmall)
+                            Text("${strings.income}: ${formatRupiah(item.totalIncome)}", color = Color(0xFF16A34A), style = MaterialTheme.typography.bodySmall)
+                            Text("${strings.expense}: ${formatRupiah(item.totalExpense)}", color = Color(0xFFDC2626), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

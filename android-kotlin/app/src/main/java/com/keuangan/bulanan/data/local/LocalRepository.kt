@@ -67,7 +67,12 @@ class LocalRepository(context: Context) {
             if (c.moveToFirst()) {
                 val id = c.getInt(0)
                 val storedHash = c.getString(1)
-                if (storedHash != null && storedHash == hashPassword(password)) {
+                if (storedHash == null) {
+                    return Result.failure(
+                        IllegalStateException("Akun ini terhubung dengan Google. Silakan klik 'Masuk dengan Akun Google'.")
+                    )
+                }
+                if (storedHash == hashPassword(password)) {
                     return Result.success(getUserById(id)!!)
                 }
             }

@@ -10,11 +10,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.ui.components.MonthlyIncomeExpenseChart
+import com.keuangan.bulanan.ui.theme.AppStrings
 import com.keuangan.bulanan.viewmodel.UiState
 import com.keuangan.bulanan.viewmodel.formatRupiah
 
 @Composable
-fun DashboardScreen(state: UiState) {
+fun DashboardScreen(state: UiState, strings: AppStrings) {
     val summary = state.summary
 
     Column(
@@ -30,7 +31,7 @@ fun DashboardScreen(state: UiState) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Saldo Keseluruhan", style = MaterialTheme.typography.labelLarge)
+                Text(strings.totalBalance, style = MaterialTheme.typography.labelLarge)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = formatRupiah(summary?.totalBalance ?: 0.0),
@@ -39,7 +40,7 @@ fun DashboardScreen(state: UiState) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Arus kas ${state.selectedMonth}: ${formatRupiah(summary?.monthNet ?: 0.0)}",
+                    text = "${state.selectedMonth}: ${formatRupiah(summary?.monthNet ?: 0.0)}",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -50,13 +51,13 @@ fun DashboardScreen(state: UiState) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StatCard(
-                title = "Pemasukan",
+                title = strings.income,
                 value = formatRupiah(summary?.monthIncome ?: 0.0),
                 accent = Color(0xFF16A34A),
                 modifier = Modifier.weight(1f)
             )
             StatCard(
-                title = "Pengeluaran",
+                title = strings.expense,
                 value = formatRupiah(summary?.monthExpense ?: 0.0),
                 accent = Color(0xFFDC2626),
                 modifier = Modifier.weight(1f)
@@ -64,7 +65,7 @@ fun DashboardScreen(state: UiState) {
         }
 
         StatCard(
-            title = "Total Planning Pembelian (${summary?.plannedCount ?: 0} item)",
+            title = "${strings.purchasePlanTotal} (${summary?.plannedCount ?: 0})",
             value = formatRupiah(summary?.plannedTotal ?: 0.0),
             accent = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.fillMaxWidth()
@@ -72,7 +73,8 @@ fun DashboardScreen(state: UiState) {
 
         MonthlyIncomeExpenseChart(
             days = state.dailyPoints,
-            monthlyHistory = state.monthlyHistory
+            monthlyHistory = state.monthlyHistory,
+            strings = strings
         )
 
         if (state.categories.isNotEmpty()) {
