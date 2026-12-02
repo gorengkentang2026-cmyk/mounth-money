@@ -12,8 +12,18 @@ android {
         applicationId = "com.keuangan.bulanan"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 11
+        versionName = "2.0"
+    }
+
+    signingConfigs {
+        create("finansialku") {
+            storeFile = file("finansialku-signing.p12")
+            storePassword = "finansialku_key"
+            keyAlias = "finansialku"
+            keyPassword = "finansialku_key"
+            storeType = "PKCS12"
+        }
     }
 
     buildFeatures {
@@ -22,7 +32,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("finansialku")
+        }
         release {
+            signingConfig = signingConfigs.getByName("finansialku")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

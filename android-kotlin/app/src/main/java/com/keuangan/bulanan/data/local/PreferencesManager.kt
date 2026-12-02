@@ -17,6 +17,7 @@ class PreferencesManager(private val context: Context) {
         private val KEY_LANG = stringPreferencesKey("app_lang")
         private val KEY_CUSTOM_BG = stringPreferencesKey("custom_bg_hex")
         private val KEY_CUSTOM_ACCENT = stringPreferencesKey("custom_accent_hex")
+        private val KEY_CUSTOM_TEXT = stringPreferencesKey("custom_text_hex")
     }
 
     val userIdFlow: Flow<Int?> = context.dataStore.data.map { it[KEY_USER_ID] }
@@ -24,6 +25,7 @@ class PreferencesManager(private val context: Context) {
     val langFlow: Flow<String> = context.dataStore.data.map { it[KEY_LANG] ?: "id" }
     val customBgFlow: Flow<String> = context.dataStore.data.map { it[KEY_CUSTOM_BG] ?: "" }
     val customAccentFlow: Flow<String> = context.dataStore.data.map { it[KEY_CUSTOM_ACCENT] ?: "" }
+    val customTextFlow: Flow<String> = context.dataStore.data.map { it[KEY_CUSTOM_TEXT] ?: "" }
 
     suspend fun saveUserId(userId: Int?) {
         context.dataStore.edit { prefs ->
@@ -39,10 +41,11 @@ class PreferencesManager(private val context: Context) {
         context.dataStore.edit { it[KEY_LANG] = lang }
     }
 
-    suspend fun saveCustomColors(bgHex: String, accentHex: String) {
+    suspend fun saveCustomColors(bgHex: String, accentHex: String, textHex: String) {
         context.dataStore.edit {
             it[KEY_CUSTOM_BG] = bgHex
             it[KEY_CUSTOM_ACCENT] = accentHex
+            it[KEY_CUSTOM_TEXT] = textHex
         }
     }
 }

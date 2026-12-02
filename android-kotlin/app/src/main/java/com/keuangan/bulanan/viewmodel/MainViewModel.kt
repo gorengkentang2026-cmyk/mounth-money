@@ -7,6 +7,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.keuangan.bulanan.data.export.LocalExportService
+import com.keuangan.bulanan.data.local.AutoBackupHelper
 import com.keuangan.bulanan.data.local.LocalRepository
 import com.keuangan.bulanan.data.local.PreferencesManager
 import com.keuangan.bulanan.data.model.*
@@ -48,6 +49,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope, SharingStarted.Eagerly, ""
     )
     val customAccentHex: StateFlow<String> = prefs.customAccentFlow.stateIn(
+        viewModelScope, SharingStarted.Eagerly, ""
+    )
+    val customTextHex: StateFlow<String> = prefs.customTextFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, ""
     )
     private val userIdFlow: StateFlow<Int?> = prefs.userIdFlow.stateIn(
@@ -98,10 +102,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setCustomColors(bgHex: String, accentHex: String) {
+    fun setCustomColors(bgHex: String, accentHex: String, textHex: String) {
         viewModelScope.launch {
-            prefs.saveCustomColors(bgHex.trim(), accentHex.trim())
-            _uiState.update { it.copy(message = "Warna tampilan diperbarui") }
+            prefs.saveCustomColors(bgHex.trim(), accentHex.trim(), textHex.trim())
+            _uiState.update { it.copy(message = "Warna tampilan & font diperbarui") }
         }
     }
 
@@ -280,6 +284,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun triggerAutoBackup() {
+        val user = _uiState.value.user ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val json = repo.exportUserBackupJson(user.id)
+                AutoBackupHelper.saveAutoBackup(getApplication(), user.email, json)
+            }
+        }
+    }
+
     fun addTransaction(type: String, title: String, category: String, amount: Double, date: String) {
         val uid = _uiState.value.user?.id ?: return
         viewModelScope.launch {
@@ -287,6 +301,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 repo.addTransaction(uid, type, title, category, amount, date)
             }
             _uiState.update { it.copy(message = "Transaksi tersimpan") }
+            triggerAutoBackup()
             refreshDashboard()
         }
     }
@@ -295,6 +310,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val uid = _uiState.value.user?.id ?: return
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repo.deleteTransaction(uid, id) }
+            triggerAutoBackup()
             refreshDashboard()
         }
     }
@@ -305,6 +321,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repo.addPlan(uid, itemName, price, month, priority) }
             _uiState.update { it.copy(message = "Planning pembelian ditambahkan") }
+            triggerAutoBackup()
             refreshDashboard()
         }
     }
@@ -314,6 +331,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repo.markPlanPurchased(uid, planId) }
             _uiState.update { it.copy(message = "Ditandai terbeli & dicatat sebagai pengeluaran") }
+            triggerAutoBackup()
             refreshDashboard()
         }
     }
@@ -322,7 +340,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val uid = _uiState.value.user?.id ?: return
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repo.deletePlan(uid, planId) }
+            triggerAutoBackup()
             refreshDashboard()
+        }
+    }
+
+    fun backupToUri(uri: Uri) {
+        val uid = _uiState.value.user?.id ?: return
+        viewModelScope.launch {
+            runCatching {
+                val json = withContext(Dispatchers.IO) { repo.exportUserBackupJson(uid) }
+                val ctx = getApplication<Application>()
+                withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    }
+                }
+            }.onSuccess {
+                _uiState.update { it.copy(message = "Backup berhasil disimpan (bisa dipilih ke Google Drive / HP)") }
+            }.onFailure { e ->
+                _uiState.update { it.copy(error = "Gagal backup: ${e.message}") }
+            }
+        }
+    }
+
+    fun restoreFromUri(uri: Uri) {
+        val uid = _uiState.value.user?.id ?: return
+        viewModelScope.launch {
+            runCatching {
+                val ctx = getApplication<Application>()
+                val json = withContext(Dispatchers.IO) {
+                    ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                }
+                withContext(Dispatchers.IO) { repo.importUserBackupJson(uid, json).getOrThrow() }
+            }.onSuccess { count ->
+                _uiState.update { it.copy(message = "Berhasil memulihkan $count data riwayat!") }
+                refreshDashboard()
+            }.onFailure { e ->
+                _uiState.update { it.copy(error = "Gagal memulihkan backup: ${e.message}") }
+            }
         }
     }
 

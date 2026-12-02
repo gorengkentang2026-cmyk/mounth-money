@@ -3,6 +3,8 @@ package com.keuangan.bulanan.data.local
 import android.content.ContentValues
 import android.content.Context
 import com.keuangan.bulanan.data.model.*
+import org.json.JSONArray
+import org.json.JSONObject
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -447,5 +449,99 @@ class LocalRepository(context: Context) {
             }
         }
         return list.reversed()
+    }
+
+    fun exportUserBackupJson(userId: Int): String {
+        val root = JSONObject()
+        val user = getUserById(userId)
+        root.put("email", user?.email ?: "")
+        root.put("name", user?.name ?: "")
+
+        val txArr = JSONArray()
+        dbHelper.readableDatabase.rawQuery(
+            "SELECT type, title, category, amount, tx_date, notes FROM transactions WHERE user_id = ? ORDER BY id ASC",
+            arrayOf(userId.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                txArr.put(
+                    JSONObject().apply {
+                        put("type", c.getString(0))
+                        put("title", c.getString(1))
+                        put("category", c.getString(2))
+                        put("amount", c.getDouble(3))
+                        put("tx_date", c.getString(4))
+                        put("notes", c.getString(5) ?: "")
+                    }
+                )
+            }
+        }
+        root.put("transactions", txArr)
+
+        val planArr = JSONArray()
+        dbHelper.readableDatabase.rawQuery(
+            "SELECT item_name, estimated_price, target_month, priority, status, notes FROM purchase_plans WHERE user_id = ? ORDER BY id ASC",
+            arrayOf(userId.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                planArr.put(
+                    JSONObject().apply {
+                        put("item_name", c.getString(0))
+                        put("estimated_price", c.getDouble(1))
+                        put("target_month", c.getString(2))
+                        put("priority", c.getString(3))
+                        put("status", c.getString(4))
+                        put("notes", c.getString(5) ?: "")
+                    }
+                )
+            }
+        }
+        root.put("plans", planArr)
+        return root.toString(2)
+    }
+
+    fun importUserBackupJson(userId: Int, jsonStr: String): Result<Int> {
+        return runCatching {
+            val root = JSONObject(jsonStr)
+            val txArr = root.optJSONArray("transactions") ?: JSONArray()
+            val planArr = root.optJSONArray("plans") ?: JSONArray()
+            val db = dbHelper.writableDatabase
+            var count = 0
+
+            db.beginTransaction()
+            try {
+                for (i in 0 until txArr.length()) {
+                    val obj = txArr.getJSONObject(i)
+                    val cv = ContentValues().apply {
+                        put("user_id", userId)
+                        put("type", obj.getString("type"))
+                        put("title", obj.getString("title"))
+                        put("category", obj.optString("category", "Umum"))
+                        put("amount", obj.getDouble("amount"))
+                        put("tx_date", obj.getString("tx_date"))
+                        put("notes", obj.optString("notes", ""))
+                    }
+                    db.insert("transactions", null, cv)
+                    count++
+                }
+                for (i in 0 until planArr.length()) {
+                    val obj = planArr.getJSONObject(i)
+                    val cv = ContentValues().apply {
+                        put("user_id", userId)
+                        put("item_name", obj.getString("item_name"))
+                        put("estimated_price", obj.getDouble("estimated_price"))
+                        put("target_month", obj.getString("target_month"))
+                        put("priority", obj.optString("priority", "medium"))
+                        put("status", obj.optString("status", "planned"))
+                        put("notes", obj.optString("notes", ""))
+                    }
+                    db.insert("purchase_plans", null, cv)
+                    count++
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            count
+        }
     }
 }

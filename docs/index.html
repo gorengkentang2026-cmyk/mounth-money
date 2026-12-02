@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v1.2 - Web App</title>
+  <title>Finansialku v1.7 - Web App</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
@@ -55,30 +56,66 @@
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
     .hidden { display: none !important; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+    .modal-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; width: 100%; max-width: 380px; }
   </style>
 </head>
 <body>
 <div class="container">
   <div class="topbar">
     <div>
-      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v1.2</small></h2>
+      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v1.7</small></h2>
       <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
     </div>
     <div class="row">
-      <input type="month" id="monthPicker" />
+      <button id="periodModalBtn" onclick="openPeriodModal()">📅 <span id="periodBtnText">Periode</span></button>
+      <button id="langBtn" onclick="toggleLang()">ID / EN</button>
       <button id="themeBtn" onclick="toggleTheme()">Mode Gelap</button>
       <button id="logoutBtn" class="danger hidden" onclick="logout()">Keluar</button>
     </div>
   </div>
 
+  <!-- Date Range Popup Modal -->
+  <div id="periodModal" class="modal-backdrop hidden" onclick="if(event.target===this) closePeriodModal()">
+    <div class="modal-box">
+      <h3 style="margin-top:0" id="modalPeriodTitle">Pilih Rentang Tanggal</h3>
+      <div class="row" style="margin-bottom:10px;">
+        <button onclick="setCurrentMonthRange(); closePeriodModal()" id="btnThisMonth" style="flex:1">Bulan Ini</button>
+        <button onclick="setPaydayRange(); closePeriodModal()" id="btnPayday" style="flex:1">Tgl 25 - 24</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+        <label style="font-size:13px;color:var(--muted)" id="lblFrom">Dari Tanggal</label>
+        <input type="date" id="startDatePicker" />
+        <label style="font-size:13px;color:var(--muted)" id="lblTo">Sampai Tanggal</label>
+        <input type="date" id="endDatePicker" />
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <button onclick="closePeriodModal()" id="btnCancelModal">Batal</button>
+        <button class="primary" onclick="applyPeriodModal()" id="btnApplyModal">Terapkan</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Auth -->
-  <div id="authSection" class="card" style="max-width:420px;margin:40px auto;">
-    <h3 id="authTitle">Masuk Akun</h3>
-    <div style="display:flex;flex-direction:column;gap:10px;">
+  <div id="authSection" class="card" style="max-width:420px;margin:40px auto;text-align:center;">
+    <div style="width:84px;height:84px;margin:0 auto 12px;border-radius:50%;background:var(--primary);color:var(--primary-text);display:flex;align-items:center;justify-content:center;position:relative;border:3px solid var(--border);">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
+        <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
+      </svg>
+      <span style="position:absolute;right:-4px;bottom:-4px;width:30px;height:30px;border-radius:50%;background:#f59e0b;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;">Rp</span>
+    </div>
+    <div class="row" style="justify-content:center;margin-bottom:8px;">
+      <button onclick="setLang('id')" id="authLangId">Indonesia</button>
+      <button onclick="setLang('en')" id="authLangEn">English</button>
+    </div>
+    <h3 id="authTitle" style="margin-top:4px;">Masuk Akun</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;text-align:left;">
       <input id="authName" placeholder="Nama Lengkap" class="hidden" />
-      <input id="authEmail" type="email" placeholder="Email" />
+      <input id="authEmail" type="email" placeholder="Email / Akun Google" />
       <input id="authPassword" type="password" placeholder="Password (min 6 karakter)" />
-      <button class="primary" onclick="submitAuth()">Masuk</button>
+      <button class="primary" onclick="submitAuth()" id="authSubmitBtn">Masuk</button>
+      <button onclick="loginGoogleQuick()" id="authGoogleBtn">Masuk / Lanjutkan dengan Akun Google (Email)</button>
       <button onclick="toggleAuthMode()" id="switchAuthBtn">Belum punya akun? Daftar</button>
       <small id="authError" class="expense"></small>
     </div>
@@ -88,8 +125,8 @@
   <div id="appSection" class="hidden">
     <div class="grid">
       <div class="card"><div class="stat-label">Saldo Keseluruhan</div><div class="stat-value" id="statBalance">Rp 0</div></div>
-      <div class="card"><div class="stat-label">Pemasukan Bulan Ini</div><div class="stat-value income" id="statIncome">Rp 0</div></div>
-      <div class="card"><div class="stat-label">Pengeluaran Bulan Ini</div><div class="stat-value expense" id="statExpense">Rp 0</div></div>
+      <div class="card"><div class="stat-label">Pemasukan Periode Ini</div><div class="stat-value income" id="statIncome">Rp 0</div></div>
+      <div class="card"><div class="stat-label">Pengeluaran Periode Ini</div><div class="stat-value expense" id="statExpense">Rp 0</div></div>
       <div class="card"><div class="stat-label">Planning Pembelian</div><div class="stat-value" id="statPlan">Rp 0</div></div>
     </div>
 
@@ -102,13 +139,14 @@
 
     <div id="tab-chart" class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-        <h3 style="margin:0" id="chartTitle">Grafik Per Hari</h3>
+        <h3 style="margin:0" id="chartTitle">Grafik Per Hari (Rinci)</h3>
         <div class="row">
           <button id="btnDaily" class="primary" onclick="setChartMode('daily')">Per Hari</button>
+          <button id="btnWeekly" onclick="setChartMode('weekly')">Per Minggu</button>
           <button id="btnMonthly" onclick="setChartMode('monthly')">Per Bulan</button>
         </div>
       </div>
-      <canvas id="mainChart" height="110"></canvas>
+      <canvas id="mainChart" height="115"></canvas>
     </div>
 
     <div id="tab-tx" class="card hidden">
@@ -119,7 +157,17 @@
       </div>
       <div class="row" style="margin-bottom:12px;">
         <input id="txTitle" placeholder="Judul (mis. Gaji / Makan)" />
-        <input id="txCategory" placeholder="Kategori" value="Umum" />
+        <select id="txCategorySelect" onchange="toggleCustomCat()">
+          <option value="Keperluan Rumah Tangga">Keperluan Rumah Tangga</option>
+          <option value="Tagihan Rutin">Tagihan Rutin</option>
+          <option value="Transportasi">Transportasi</option>
+          <option value="Hiburan">Hiburan</option>
+          <option value="Keagamaan">Keagamaan</option>
+          <option value="Sekolah">Sekolah</option>
+          <option value="Gaji / Penghasilan">Gaji / Penghasilan</option>
+          <option value="Lainnya">Lainnya (Isi Sendiri)</option>
+        </select>
+        <input id="txCategoryCustom" placeholder="Isi kategori/keterangan sendiri" class="hidden" />
         <input id="txAmount" placeholder="Nominal (Rp)" oninput="formatInputDots(this)" inputmode="numeric" />
         <input id="txDate" type="date" />
         <button class="primary" onclick="addTransaction()">Simpan</button>
@@ -145,6 +193,21 @@
     </div>
 
     <div id="tab-history" class="card hidden">
+      <div class="card" style="margin-bottom:14px;">
+        <h3 style="margin-top:0">Pengaturan Akun & Warna</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <img id="profileAvatarPreview" src="" alt="Foto" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:1px solid var(--border);display:none;" />
+          <input type="file" id="profilePhotoInput" accept="image/*" onchange="handlePhotoUpload(this)" />
+          <input id="profileNameInput" placeholder="Nama Akun" />
+          <button class="primary" onclick="saveProfileWeb()">Simpan Profil</button>
+        </div>
+        <div class="row">
+          <label>Background: <input type="color" id="bgColorPicker" value="#f4f4f5" onchange="applyCustomWebColors()" /></label>
+          <label>Aksen/Tombol: <input type="color" id="accentColorPicker" value="#18181b" onchange="applyCustomWebColors()" /></label>
+          <label>Warna Font: <input type="color" id="textColorPicker" value="#09090b" onchange="applyCustomWebColors()" /></label>
+          <button onclick="resetWebColors()">Reset Warna</button>
+        </div>
+      </div>
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
         <h3 style="margin:0">Riwayat Bulanan</h3>
         <div class="row">
@@ -168,10 +231,63 @@ let txType = "expense";
 let chartMode = "daily";
 let chartInstance = null;
 
-const monthPicker = document.getElementById("monthPicker");
-monthPicker.value = new Date().toISOString().slice(0, 7);
+const startPicker = document.getElementById("startDatePicker");
+const endPicker = document.getElementById("endDatePicker");
 document.getElementById("txDate").value = new Date().toISOString().slice(0, 10);
-monthPicker.addEventListener("change", renderAll);
+
+function setCurrentMonthRange() {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  startPicker.value = new Date(y, m, 1).toISOString().slice(0, 10);
+  endPicker.value = new Date(y, m + 1, 0).toISOString().slice(0, 10);
+  if (currentUser) renderAll();
+}
+function setPaydayRange() {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  const prev = new Date(y, m - 1, 25);
+  const curr = new Date(y, m, 24);
+  startPicker.value = prev.toISOString().slice(0, 10);
+  endPicker.value = curr.toISOString().slice(0, 10);
+  if (currentUser) renderAll();
+}
+function openPeriodModal() { document.getElementById("periodModal").classList.remove("hidden"); }
+function closePeriodModal() { document.getElementById("periodModal").classList.add("hidden"); }
+function applyPeriodModal() { closePeriodModal(); if (currentUser) renderAll(); updatePeriodButtonText(); }
+function updatePeriodButtonText() {
+  document.getElementById("periodBtnText").textContent = `${startPicker.value} s/d ${endPicker.value}`;
+}
+
+let appLang = localStorage.getItem("finansialku_lang") || "id";
+function setLang(l) {
+  appLang = l;
+  localStorage.setItem("finansialku_lang", l);
+  applyLangTexts();
+}
+function toggleLang() { setLang(appLang === "id" ? "en" : "id"); }
+function applyLangTexts() {
+  const en = appLang === "en";
+  document.getElementById("authLangId").classList.toggle("primary", !en);
+  document.getElementById("authLangEn").classList.toggle("primary", en);
+  document.getElementById("authTitle").textContent = isRegister ? (en ? "Create Account" : "Daftar Akun Baru") : (en ? "Sign In" : "Masuk Akun");
+  document.getElementById("authSubmitBtn").textContent = isRegister ? (en ? "Register" : "Daftar") : (en ? "Sign In" : "Masuk");
+  document.getElementById("authGoogleBtn").textContent = en ? "Sign in / Continue with Google (Email)" : "Masuk / Lanjutkan dengan Akun Google (Email)";
+  document.getElementById("switchAuthBtn").textContent = isRegister ? (en ? "Already have an account? Sign In" : "Sudah punya akun? Masuk") : (en ? "Don't have an account? Register" : "Belum punya akun? Daftar");
+  document.getElementById("modalPeriodTitle").textContent = en ? "Select Date Range" : "Pilih Rentang Tanggal";
+  document.getElementById("btnThisMonth").textContent = en ? "This Month" : "Bulan Ini";
+  document.getElementById("btnPayday").textContent = en ? "25th - 24th" : "Tgl 25 - 24";
+  document.getElementById("lblFrom").textContent = en ? "From Date" : "Dari Tanggal";
+  document.getElementById("lblTo").textContent = en ? "To Date" : "Sampai Tanggal";
+  document.getElementById("btnCancelModal").textContent = en ? "Cancel" : "Batal";
+  document.getElementById("btnApplyModal").textContent = en ? "Apply" : "Terapkan";
+  document.getElementById("langBtn").textContent = en ? "EN" : "ID";
+}
+applyLangTexts();
+
+setCurrentMonthRange();
+updatePeriodButtonText();
+startPicker.addEventListener("change", () => { updatePeriodButtonText(); if (currentUser) renderAll(); });
+endPicker.addEventListener("change", () => { updatePeriodButtonText(); if (currentUser) renderAll(); });
 
 function getDb() {
   return JSON.parse(localStorage.getItem(DB_KEY) || '{"users":[],"transactions":[],"plans":[],"sessionEmail":null}');
@@ -238,6 +354,23 @@ function submitAuth() {
   }
 }
 
+function loginGoogleQuick() {
+  const email = prompt("Masukkan email Akun Google Anda (riwayat tersimpan berdasarkan email ini):");
+  if (!email || !email.includes("@")) return;
+  const cleanEmail = email.trim().toLowerCase();
+  const db = getDb();
+  let user = db.users.find(u => u.email === cleanEmail);
+  if (!user) {
+    user = { email: cleanEmail, name: cleanEmail.split("@")[0], password: "", googleLinked: true };
+    db.users.push(user);
+  } else {
+    user.googleLinked = true;
+  }
+  db.sessionEmail = cleanEmail;
+  saveDb(db);
+  startSession(user);
+}
+
 function logout() {
   const db = getDb();
   db.sessionEmail = null;
@@ -254,7 +387,8 @@ function startSession(user) {
   document.getElementById("authSection").classList.add("hidden");
   document.getElementById("appSection").classList.remove("hidden");
   document.getElementById("logoutBtn").classList.remove("hidden");
-  document.getElementById("userLabel").textContent = `${user.name} (${user.email})`;
+  document.getElementById("userLabel").textContent = `${user.name} (${user.email})${user.googleLinked ? " • Google" : ""}`;
+  updateAvatarUI();
   renderAll();
 }
 
@@ -273,17 +407,77 @@ function setTxType(type) {
   document.getElementById("btnIncome").textContent = (type === "income" ? "✓ " : "") + "Pemasukan";
 }
 
+function toggleCustomCat() {
+  const sel = document.getElementById("txCategorySelect").value;
+  document.getElementById("txCategoryCustom").classList.toggle("hidden", sel !== "Lainnya");
+}
+
 function setChartMode(mode) {
   chartMode = mode;
   document.getElementById("btnDaily").classList.toggle("primary", mode === "daily");
+  document.getElementById("btnWeekly").classList.toggle("primary", mode === "weekly");
   document.getElementById("btnMonthly").classList.toggle("primary", mode === "monthly");
-  document.getElementById("chartTitle").textContent = mode === "daily" ? "Grafik Per Hari" : "Grafik Per Bulan";
+  document.getElementById("chartTitle").textContent =
+    mode === "daily" ? "Grafik Per Hari (Rinci)" : mode === "weekly" ? "Grafik Per Minggu (Rinci)" : "Grafik Per Bulan (Rinci)";
   renderAll();
 }
 
+function handlePhotoUpload(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const db = getDb();
+    const u = db.users.find(x => x.email === currentUser.email);
+    if (u) { u.avatar = reader.result; saveDb(db); currentUser = u; updateAvatarUI(); }
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveProfileWeb() {
+  const newName = document.getElementById("profileNameInput").value.trim();
+  if (!newName) return;
+  const db = getDb();
+  const u = db.users.find(x => x.email === currentUser.email);
+  if (u) { u.name = newName; saveDb(db); currentUser = u; startSession(u); }
+}
+
+function updateAvatarUI() {
+  const img = document.getElementById("profileAvatarPreview");
+  document.getElementById("profileNameInput").value = currentUser?.name || "";
+  if (currentUser?.avatar) { img.src = currentUser.avatar; img.style.display = "block"; }
+  else { img.style.display = "none"; }
+}
+
+function applyCustomWebColors() {
+  const bg = document.getElementById("bgColorPicker").value;
+  const acc = document.getElementById("accentColorPicker").value;
+  const txt = document.getElementById("textColorPicker").value;
+  document.documentElement.style.setProperty("--bg", bg);
+  document.documentElement.style.setProperty("--primary", acc);
+  document.documentElement.style.setProperty("--text", txt);
+  localStorage.setItem("finansialku_web_colors", JSON.stringify({ bg, acc, txt }));
+}
+
+function resetWebColors() {
+  localStorage.removeItem("finansialku_web_colors");
+  document.documentElement.style.removeProperty("--bg");
+  document.documentElement.style.removeProperty("--primary");
+  document.documentElement.style.removeProperty("--text");
+}
+(function loadWebColors() {
+  const saved = JSON.parse(localStorage.getItem("finansialku_web_colors") || "null");
+  if (saved) {
+    if (saved.bg) document.documentElement.style.setProperty("--bg", saved.bg);
+    if (saved.acc) document.documentElement.style.setProperty("--primary", saved.acc);
+    if (saved.txt) document.documentElement.style.setProperty("--text", saved.txt);
+  }
+})();
+
 function addTransaction() {
   const title = document.getElementById("txTitle").value.trim();
-  const category = document.getElementById("txCategory").value.trim() || "Umum";
+  const selCat = document.getElementById("txCategorySelect").value;
+  const category = selCat === "Lainnya" ? (document.getElementById("txCategoryCustom").value.trim() || "Lainnya") : selCat;
   const amount = parseDots(document.getElementById("txAmount").value);
   const txDate = document.getElementById("txDate").value;
   if (!title || amount <= 0 || !txDate) return;
@@ -306,9 +500,10 @@ function addPlan() {
   const itemName = document.getElementById("planName").value.trim();
   const price = parseDots(document.getElementById("planPrice").value);
   const priority = document.getElementById("planPriority").value;
+  const activeMonth = endPicker.value.slice(0, 7);
   if (!itemName || price <= 0) return;
   const db = getDb();
-  db.plans.push({ id: Date.now(), email: currentUser.email, itemName, price, month: monthPicker.value, priority, status: "planned" });
+  db.plans.push({ id: Date.now(), email: currentUser.email, itemName, price, month: activeMonth, priority, status: "planned" });
   saveDb(db);
   document.getElementById("planName").value = "";
   document.getElementById("planPrice").value = "";
@@ -339,23 +534,24 @@ function delPlan(id) {
 
 function renderAll() {
   const db = getDb();
-  const m = monthPicker.value;
+  const start = startPicker.value, end = endPicker.value;
+  const activeMonth = end.slice(0, 7);
   const userTxs = db.transactions.filter(t => t.email === currentUser.email);
-  const monthTxs = userTxs.filter(t => t.txDate.startsWith(m)).sort((a, b) => b.txDate.localeCompare(a.txDate));
-  const monthPlans = db.plans.filter(p => p.email === currentUser.email && p.month === m);
+  const rangeTxs = userTxs.filter(t => t.txDate >= start && t.txDate <= end).sort((a, b) => b.txDate.localeCompare(a.txDate));
+  const monthPlans = db.plans.filter(p => p.email === currentUser.email && p.month === activeMonth);
 
   const totalInc = userTxs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
   const totalExp = userTxs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
-  const mInc = monthTxs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
-  const mExp = monthTxs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  const rInc = rangeTxs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+  const rExp = rangeTxs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
   const mPlan = monthPlans.filter(p => p.status === "planned").reduce((s, p) => s + p.price, 0);
 
   document.getElementById("statBalance").textContent = idr(totalInc - totalExp);
-  document.getElementById("statIncome").textContent = idr(mInc);
-  document.getElementById("statExpense").textContent = idr(mExp);
+  document.getElementById("statIncome").textContent = idr(rInc);
+  document.getElementById("statExpense").textContent = idr(rExp);
   document.getElementById("statPlan").textContent = idr(mPlan);
 
-  document.getElementById("txBody").innerHTML = monthTxs.map(t => `
+  document.getElementById("txBody").innerHTML = rangeTxs.map(t => `
     <tr>
       <td>${t.txDate}</td>
       <td class="${t.type}">${t.type === "income" ? "Pemasukan" : "Pengeluaran"}</td>
@@ -384,24 +580,43 @@ function renderAll() {
   document.getElementById("historyBody").innerHTML = [...histRows].reverse().map(h => `
     <tr><td>${h.ym}</td><td class="income">${idr(h.inc)}</td><td class="expense">${idr(h.exp)}</td><td>${idr(h.net)}</td><td><b>${idr(h.bal)}</b></td></tr>`).join("");
 
-  renderChart(m, monthTxs, histRows);
+  renderChart(start, end, rangeTxs, histRows);
 }
 
-function renderChart(month, monthTxs, histRows) {
+function renderChart(start, end, rangeTxs, histRows) {
   const ctx = document.getElementById("mainChart");
   if (chartInstance) chartInstance.destroy();
-  let labels = [], incData = [], expData = [];
+  let labels = [], fullDates = [], incData = [], expData = [];
   if (chartMode === "daily") {
-    const [y, m] = month.split("-").map(Number);
-    const days = new Date(y, m, 0).getDate();
-    for (let d = 1; d <= days; d++) {
-      const ds = `${month}-${String(d).padStart(2, "0")}`;
-      labels.push(String(d));
-      incData.push(monthTxs.filter(t => t.txDate === ds && t.type === "income").reduce((s, t) => s + t.amount, 0));
-      expData.push(monthTxs.filter(t => t.txDate === ds && t.type === "expense").reduce((s, t) => s + t.amount, 0));
+    let cur = new Date(start + "T00:00:00");
+    const endD = new Date(end + "T00:00:00");
+    let guard = 0;
+    while (cur <= endD && guard < 90) {
+      const ds = cur.toISOString().slice(0, 10);
+      fullDates.push(ds);
+      labels.push(`${ds.slice(8, 10)}/${ds.slice(5, 7)}`);
+      incData.push(rangeTxs.filter(t => t.txDate === ds && t.type === "income").reduce((s, t) => s + t.amount, 0));
+      expData.push(rangeTxs.filter(t => t.txDate === ds && t.type === "expense").reduce((s, t) => s + t.amount, 0));
+      cur.setDate(cur.getDate() + 1);
+      guard++;
+    }
+  } else if (chartMode === "weekly") {
+    let cur = new Date(start + "T00:00:00");
+    const endD = new Date(end + "T00:00:00");
+    let weekIdx = 1, guard = 0;
+    while (cur <= endD && guard < 20) {
+      const wStart = cur.toISOString().slice(0, 10);
+      const wEndD = new Date(cur); wEndD.setDate(wEndD.getDate() + 6);
+      const wEnd = (wEndD > endD ? endD : wEndD).toISOString().slice(0, 10);
+      fullDates.push(`${wStart} s/d ${wEnd}`);
+      labels.push(`M${weekIdx} (${wStart.slice(8,10)}/${wStart.slice(5,7)})`);
+      incData.push(rangeTxs.filter(t => t.txDate >= wStart && t.txDate <= wEnd && t.type === "income").reduce((s, t) => s + t.amount, 0));
+      expData.push(rangeTxs.filter(t => t.txDate >= wStart && t.txDate <= wEnd && t.type === "expense").reduce((s, t) => s + t.amount, 0));
+      cur.setDate(cur.getDate() + 7);
+      weekIdx++; guard++;
     }
   } else {
-    histRows.slice(-12).forEach(h => { labels.push(h.ym); incData.push(h.inc); expData.push(h.exp); });
+    histRows.slice(-12).forEach(h => { fullDates.push(h.ym); labels.push(h.ym); incData.push(h.inc); expData.push(h.exp); });
   }
   chartInstance = new Chart(ctx, {
     type: "bar",
@@ -412,29 +627,45 @@ function renderChart(month, monthTxs, histRows) {
         { label: "Pengeluaran", data: expData, backgroundColor: "#ef4444" }
       ]
     },
-    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    options: {
+      responsive: true,
+      plugins: {
+        tooltip: {
+          callbacks: {
+            title: (items) => "Tanggal: " + (fullDates[items[0].dataIndex] || items[0].label),
+            label: (ctx) => `${ctx.dataset.label}: ${idr(ctx.raw)}`
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { callback: (v) => idr(v) }
+        }
+      }
+    }
   });
 }
 
 function exportExcel() {
-  const db = getDb(), m = monthPicker.value;
-  const txs = db.transactions.filter(t => t.email === currentUser.email && t.txDate.startsWith(m));
-  const plans = db.plans.filter(p => p.email === currentUser.email && p.month === m);
+  const db = getDb(), start = startPicker.value, end = endPicker.value;
+  const txs = db.transactions.filter(t => t.email === currentUser.email && t.txDate >= start && t.txDate <= end);
+  const plans = db.plans.filter(p => p.email === currentUser.email && p.month === end.slice(0, 7));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txs), "Transaksi");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(plans), "Planning");
-  XLSX.writeFile(wb, `finansialku_${m}.xlsx`);
+  XLSX.writeFile(wb, `finansialku_${start}_sd_${end}.xlsx`);
 }
 
 function exportPdfSlip() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
-  const db = getDb(), m = monthPicker.value;
-  const txs = db.transactions.filter(t => t.email === currentUser.email && t.txDate.startsWith(m));
+  const db = getDb(), start = startPicker.value, end = endPicker.value;
+  const txs = db.transactions.filter(t => t.email === currentUser.email && t.txDate >= start && t.txDate <= end);
   const incomes = txs.filter(t => t.type === "income");
   const expenses = txs.filter(t => t.type === "expense");
-  const mInc = incomes.reduce((s, t) => s + t.amount, 0);
-  const mExp = expenses.reduce((s, t) => s + t.amount, 0);
+  const rInc = incomes.reduce((s, t) => s + t.amount, 0);
+  const rExp = expenses.reduce((s, t) => s + t.amount, 0);
 
   doc.setFillColor(30, 58, 138);
   doc.rect(10, 10, 190, 20, "F");
@@ -442,7 +673,7 @@ function exportPdfSlip() {
   doc.setFontSize(13);
   doc.text("FINANSIALKU - SLIP LAPORAN KEUANGAN", 15, 20);
   doc.setFontSize(9);
-  doc.text(`Periode: ${m} | ${currentUser.name} (${currentUser.email})`, 15, 26);
+  doc.text(`Periode: ${start} s/d ${end} | ${currentUser.name} (${currentUser.email})`, 15, 26);
 
   doc.setFillColor(22, 101, 52); doc.rect(10, 35, 92, 8, "F");
   doc.setFillColor(153, 27, 27); doc.rect(108, 35, 92, 8, "F");
@@ -467,11 +698,11 @@ function exportPdfSlip() {
   y += 4;
   doc.line(10, y, 102, y); doc.line(108, y, 200, y);
   y += 7;
-  doc.text("TOTAL PEMASUKAN", 12, y); doc.text(idr(mInc), 100, y, { align: "right" });
-  doc.text("TOTAL PENGELUARAN", 110, y); doc.text(idr(mExp), 198, y, { align: "right" });
+  doc.text("TOTAL PEMASUKAN", 12, y); doc.text(idr(rInc), 100, y, { align: "right" });
+  doc.text("TOTAL PENGELUARAN", 110, y); doc.text(idr(rExp), 198, y, { align: "right" });
   y += 10;
-  doc.text(`PENERIMAAN BERSIH (${m}): ${idr(mInc - mExp)}`, 12, y);
-  doc.save(`slip_finansialku_${m}.pdf`);
+  doc.text(`PENERIMAAN BERSIH: ${idr(rInc - rExp)}`, 12, y);
+  doc.save(`slip_finansialku_${start}_sd_${end}.pdf`);
 }
 
 (function boot() {

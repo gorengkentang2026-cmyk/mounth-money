@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
             val lang by vm.lang.collectAsState()
             val customBgHex by vm.customBgHex.collectAsState()
             val customAccentHex by vm.customAccentHex.collectAsState()
+            val customTextHex by vm.customTextHex.collectAsState()
             val strings = remember(lang) { stringsFor(lang) }
             val context = LocalContext.current
             val snackbarHostState = remember { SnackbarHostState() }
@@ -130,7 +131,8 @@ class MainActivity : ComponentActivity() {
             KeuanganTheme(
                 themeMode = themeMode,
                 customBgHex = customBgHex,
-                customAccentHex = customAccentHex
+                customAccentHex = customAccentHex,
+                customTextHex = customTextHex
             ) {
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -177,6 +179,7 @@ class MainActivity : ComponentActivity() {
                             themeMode = themeMode,
                             customBgHex = customBgHex,
                             customAccentHex = customAccentHex,
+                            customTextHex = customTextHex,
                             onLinkGoogle = { launchGoogleSignIn(isLinking = true) },
                             onOpenDateFilter = { showDateRangeDialog = true },
                             modifier = Modifier.padding(innerPadding)
@@ -299,6 +302,7 @@ private fun MainLoggedInContent(
     themeMode: String,
     customBgHex: String,
     customAccentHex: String,
+    customTextHex: String,
     onLinkGoogle: () -> Unit,
     onOpenDateFilter: () -> Unit,
     modifier: Modifier = Modifier
@@ -355,6 +359,7 @@ private fun MainLoggedInContent(
                     themeMode = themeMode,
                     customBgHex = customBgHex,
                     customAccentHex = customAccentHex,
+                    customTextHex = customTextHex,
                     history = state.monthlyHistory,
                     onDownloadExcel = { vm.downloadAndOpenExport(isExcel = true) },
                     onDownloadPdf = { vm.downloadAndOpenExport(isExcel = false) },
@@ -362,6 +367,8 @@ private fun MainLoggedInContent(
                     onLanguageChange = vm::setLang,
                     onSaveCustomColors = vm::setCustomColors,
                     onUpdateProfile = vm::updateProfile,
+                    onBackupToDrive = vm::backupToUri,
+                    onRestoreFromDrive = vm::restoreFromUri,
                     onLinkGoogle = onLinkGoogle,
                     onLogout = vm::logout
                 )

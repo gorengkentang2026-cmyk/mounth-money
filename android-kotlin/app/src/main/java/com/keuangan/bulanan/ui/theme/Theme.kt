@@ -66,6 +66,7 @@ fun KeuanganTheme(
     themeMode: String = "system",
     customBgHex: String = "",
     customAccentHex: String = "",
+    customTextHex: String = "",
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -99,6 +100,15 @@ fun KeuanganTheme(
             onPrimary = onAccent,
             secondary = customAccent,
             onSecondary = onAccent
+        )
+    }
+
+    val customText = parseHexColorOrNull(customTextHex)
+    if (customText != null) {
+        scheme = scheme.copy(
+            onBackground = customText,
+            onSurface = customText,
+            onSurfaceVariant = customText.copy(alpha = 0.75f)
         )
     }
 

@@ -43,13 +43,16 @@ fun HistoryExportScreen(
     themeMode: String,
     customBgHex: String,
     customAccentHex: String,
+    customTextHex: String,
     history: List<MonthlyHistoryDto>,
     onDownloadExcel: () -> Unit,
     onDownloadPdf: () -> Unit,
     onThemeChange: (String) -> Unit,
     onLanguageChange: (String) -> Unit,
-    onSaveCustomColors: (String, String) -> Unit,
+    onSaveCustomColors: (String, String, String) -> Unit,
     onUpdateProfile: (String, Uri?) -> Unit,
+    onBackupToDrive: (Uri) -> Unit,
+    onRestoreFromDrive: (Uri) -> Unit,
     onLinkGoogle: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -57,6 +60,7 @@ fun HistoryExportScreen(
     var pickedPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var bgHexInput by remember(customBgHex) { mutableStateOf(customBgHex) }
     var accentHexInput by remember(customAccentHex) { mutableStateOf(customAccentHex) }
+    var textHexInput by remember(customTextHex) { mutableStateOf(customTextHex) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -65,6 +69,18 @@ fun HistoryExportScreen(
             pickedPhotoUri = uri
             onUpdateProfile(nameInput.ifBlank { user?.name ?: "Pengguna" }, uri)
         }
+    }
+
+    val backupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onBackupToDrive(uri)
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onRestoreFromDrive(uri)
     }
 
     val avatarBitmap = remember(user?.avatarUrl) {
@@ -76,6 +92,7 @@ fun HistoryExportScreen(
 
     val bgPresets = listOf("#F4F4F5", "#FFFFFF", "#09090B", "#18181B", "#0B1A3B", "#EFF6FF", "#ECFDF5", "#FEFCE8")
     val accentPresets = listOf("#18181B", "#F4F4F5", "#2563EB", "#0284C7", "#16A34A", "#D97706", "#DC2626", "#52525B")
+    val textPresets = listOf("#09090B", "#334155", "#FAFAFA", "#0284C7", "#166534", "#92400E", "#991B1B")
 
     LazyColumn(
         modifier = Modifier
@@ -93,6 +110,20 @@ fun HistoryExportScreen(
                         }
                         OutlinedButton(onClick = onDownloadPdf, modifier = Modifier.weight(1f)) {
                             Text(strings.downloadPdf)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { backupLauncher.launch("finansialku_backup_${user?.email ?: "data"}.json") },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Backup Drive / HP")
+                        }
+                        OutlinedButton(
+                            onClick = { restoreLauncher.launch(arrayOf("application/json")) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Pulihkan Backup")
                         }
                     }
                 }
@@ -180,6 +211,29 @@ fun HistoryExportScreen(
                     }
 
                     Text(strings.customColors, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Tema Cepat:", style = MaterialTheme.typography.labelSmall)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val quickThemes = listOf(
+                            Triple("Monokrom", "#F4F4F5", "#18181B" to "#09090B"),
+                            Triple("Ocean", "#EFF6FF", "#0284C7" to "#0F172A"),
+                            Triple("Forest", "#ECFDF5", "#16A34A" to "#064E3B"),
+                            Triple("Krem", "#FEFCE8", "#D97706" to "#451A03"),
+                            Triple("Midnight", "#0B1A3B", "#38BDF8" to "#F8FAFC")
+                        )
+                        items(quickThemes) { (label, bg, accTxt) ->
+                            FilterChip(
+                                selected = bgHexInput.equals(bg, true) && accentHexInput.equals(accTxt.first, true),
+                                onClick = {
+                                    bgHexInput = bg
+                                    accentHexInput = accTxt.first
+                                    textHexInput = accTxt.second
+                                    onSaveCustomColors(bg, accTxt.first, accTxt.second)
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
                     Text("Warna Background:", style = MaterialTheme.typography.labelSmall)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(bgPresets) { hex ->
@@ -198,7 +252,7 @@ fun HistoryExportScreen(
                                     )
                                     .clickable {
                                         bgHexInput = hex
-                                        onSaveCustomColors(hex, accentHexInput)
+                                        onSaveCustomColors(hex, accentHexInput, textHexInput)
                                     }
                             )
                         }
@@ -222,13 +276,37 @@ fun HistoryExportScreen(
                                     )
                                     .clickable {
                                         accentHexInput = hex
-                                        onSaveCustomColors(bgHexInput, hex)
+                                        onSaveCustomColors(bgHexInput, hex, textHexInput)
                                     }
                             )
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text("Warna Font / Teks:", style = MaterialTheme.typography.labelSmall)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(textPresets) { hex ->
+                            val c = parseHexColorOrNull(hex) ?: Color.Black
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(c)
+                                    .border(
+                                        BorderStroke(
+                                            width = if (textHexInput.equals(hex, true)) 3.dp else 1.dp,
+                                            color = if (textHexInput.equals(hex, true)) MaterialTheme.colorScheme.primary else Color.Gray
+                                        ),
+                                        CircleShape
+                                    )
+                                    .clickable {
+                                        textHexInput = hex
+                                        onSaveCustomColors(bgHexInput, accentHexInput, hex)
+                                    }
+                            )
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
                             value = bgHexInput,
                             onValueChange = { bgHexInput = it },
@@ -243,15 +321,23 @@ fun HistoryExportScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
+                        OutlinedTextField(
+                            value = textHexInput,
+                            onValueChange = { textHexInput = it },
+                            label = { Text("HEX Font") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onSaveCustomColors(bgHexInput, accentHexInput) }) {
+                        OutlinedButton(onClick = { onSaveCustomColors(bgHexInput, accentHexInput, textHexInput) }) {
                             Text(strings.apply)
                         }
                         TextButton(onClick = {
                             bgHexInput = ""
                             accentHexInput = ""
-                            onSaveCustomColors("", "")
+                            textHexInput = ""
+                            onSaveCustomColors("", "", "")
                         }) {
                             Text(strings.resetColors)
                         }
