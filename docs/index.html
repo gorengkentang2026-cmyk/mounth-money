@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finansialku v1.2 - Web App</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f4f5;
+      --surface: #ffffff;
+      --text: #09090b;
+      --muted: #52525b;
+      --border: #d4d4d8;
+      --primary: #18181b;
+      --primary-text: #ffffff;
+      --income: #16a34a;
+      --expense: #dc2626;
+      --selected-bg: #bae6fd;
+      --selected-border: #0284c7;
+      --selected-text: #0f172a;
+    }
+    [data-theme="dark"] {
+      --bg: #09090b;
+      --surface: #18181b;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --border: #3f3f46;
+      --primary: #f4f4f5;
+      --primary-text: #09090b;
+      --income: #22c55e;
+      --expense: #f87171;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); transition: background .2s, color .2s; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 16px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .stat-label { font-size: 13px; color: var(--muted); }
+    .stat-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .income { color: var(--income); }
+    .expense { color: var(--expense); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, button { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--primary); color: var(--primary-text); border: none; }
+    button.danger { background: var(--expense); color: #fff; border: none; }
+    .type-btn { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; }
+    .type-btn.active { background: var(--selected-bg); border: 2.5px solid var(--selected-border); color: var(--selected-text); font-weight: 700; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div>
+      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v1.2</small></h2>
+      <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
+    </div>
+    <div class="row">
+      <input type="month" id="monthPicker" />
+      <button id="themeBtn" onclick="toggleTheme()">Mode Gelap</button>
+      <button id="logoutBtn" class="danger hidden" onclick="logout()">Keluar</button>
+    </div>
+  </div>
+
+  <!-- Auth -->
+  <div id="authSection" class="card" style="max-width:420px;margin:40px auto;">
+    <h3 id="authTitle">Masuk Akun</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <input id="authName" placeholder="Nama Lengkap" class="hidden" />
+      <input id="authEmail" type="email" placeholder="Email" />
+      <input id="authPassword" type="password" placeholder="Password (min 6 karakter)" />
+      <button class="primary" onclick="submitAuth()">Masuk</button>
+      <button onclick="toggleAuthMode()" id="switchAuthBtn">Belum punya akun? Daftar</button>
+      <small id="authError" class="expense"></small>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="appSection" class="hidden">
+    <div class="grid">
+      <div class="card"><div class="stat-label">Saldo Keseluruhan</div><div class="stat-value" id="statBalance">Rp 0</div></div>
+      <div class="card"><div class="stat-label">Pemasukan Bulan Ini</div><div class="stat-value income" id="statIncome">Rp 0</div></div>
+      <div class="card"><div class="stat-label">Pengeluaran Bulan Ini</div><div class="stat-value expense" id="statExpense">Rp 0</div></div>
+      <div class="card"><div class="stat-label">Planning Pembelian</div><div class="stat-value" id="statPlan">Rp 0</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('chart', this)">Grafik</button>
+      <button class="tab" onclick="showTab('tx', this)">Transaksi</button>
+      <button class="tab" onclick="showTab('plan', this)">Planning</button>
+      <button class="tab" onclick="showTab('history', this)">Riwayat & Export</button>
+    </div>
+
+    <div id="tab-chart" class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <h3 style="margin:0" id="chartTitle">Grafik Per Hari</h3>
+        <div class="row">
+          <button id="btnDaily" class="primary" onclick="setChartMode('daily')">Per Hari</button>
+          <button id="btnMonthly" onclick="setChartMode('monthly')">Per Bulan</button>
+        </div>
+      </div>
+      <canvas id="mainChart" height="110"></canvas>
+    </div>
+
+    <div id="tab-tx" class="card hidden">
+      <h3>Tambah Transaksi</h3>
+      <div class="row" style="margin-bottom:10px;max-width:360px;">
+        <button type="button" id="btnExpense" class="type-btn active" onclick="setTxType('expense')">✓ Pengeluaran</button>
+        <button type="button" id="btnIncome" class="type-btn" onclick="setTxType('income')">Pemasukan</button>
+      </div>
+      <div class="row" style="margin-bottom:12px;">
+        <input id="txTitle" placeholder="Judul (mis. Gaji / Makan)" />
+        <input id="txCategory" placeholder="Kategori" value="Umum" />
+        <input id="txAmount" placeholder="Nominal (Rp)" oninput="formatInputDots(this)" inputmode="numeric" />
+        <input id="txDate" type="date" />
+        <button class="primary" onclick="addTransaction()">Simpan</button>
+      </div>
+      <table>
+        <thead><tr><th>Tanggal</th><th>Tipe</th><th>Judul</th><th>Kategori</th><th>Nominal</th><th>Aksi</th></tr></thead>
+        <tbody id="txBody"></tbody>
+      </table>
+    </div>
+
+    <div id="tab-plan" class="card hidden">
+      <h3>Planning Pembelian</h3>
+      <div class="row" style="margin-bottom:12px;">
+        <input id="planName" placeholder="Nama Barang" />
+        <input id="planPrice" placeholder="Estimasi Harga (Rp)" oninput="formatInputDots(this)" inputmode="numeric" />
+        <select id="planPriority"><option value="high">Tinggi</option><option value="medium" selected>Sedang</option><option value="low">Rendah</option></select>
+        <button class="primary" onclick="addPlan()">Tambah Plan</button>
+      </div>
+      <table>
+        <thead><tr><th>Barang</th><th>Estimasi</th><th>Prioritas</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody id="planBody"></tbody>
+      </table>
+    </div>
+
+    <div id="tab-history" class="card hidden">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <h3 style="margin:0">Riwayat Bulanan</h3>
+        <div class="row">
+          <button class="primary" onclick="exportExcel()">Download Excel (.xlsx)</button>
+          <button class="primary" onclick="exportPdfSlip()">Download Slip PDF (.pdf)</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Bulan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Selisih</th><th>Saldo Akhir</th></tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const DB_KEY = "finansialku_db_v1";
+let currentUser = null;
+let isRegister = false;
+let txType = "expense";
+let chartMode = "daily";
+let chartInstance = null;
+
+const monthPicker = document.getElementById("monthPicker");
+monthPicker.value = new Date().toISOString().slice(0, 7);
+document.getElementById("txDate").value = new Date().toISOString().slice(0, 10);
+monthPicker.addEventListener("change", renderAll);
+
+function getDb() {
+  return JSON.parse(localStorage.getItem(DB_KEY) || '{"users":[],"transactions":[],"plans":[],"sessionEmail":null}');
+}
+function saveDb(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+function idr(n) {
+  const num = Math.round(n || 0);
+  const sign = num < 0 ? "-" : "";
+  return sign + "Rp " + Math.abs(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function formatInputDots(el) {
+  const digits = el.value.replace(/\D/g, "");
+  el.value = digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "";
+}
+function parseDots(val) { return Number((val || "").replace(/\./g, "")) || 0; }
+
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem("finansialku_theme", t);
+  document.getElementById("themeBtn").textContent = t === "dark" ? "Mode Terang" : "Mode Gelap";
+}
+applyTheme(localStorage.getItem("finansialku_theme") || "light");
+function toggleTheme() {
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+}
+
+function toggleAuthMode() {
+  isRegister = !isRegister;
+  document.getElementById("authTitle").textContent = isRegister ? "Daftar Akun Baru" : "Masuk Akun";
+  document.getElementById("authName").classList.toggle("hidden", !isRegister);
+  document.getElementById("switchAuthBtn").textContent = isRegister ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar";
+}
+
+function submitAuth() {
+  const name = document.getElementById("authName").value.trim();
+  const email = document.getElementById("authEmail").value.trim().toLowerCase();
+  const password = document.getElementById("authPassword").value;
+  const errEl = document.getElementById("authError");
+  errEl.textContent = "";
+  const db = getDb();
+
+  if (isRegister) {
+    if (!name || !email || password.length < 6) {
+      errEl.textContent = "Nama, email, dan password minimal 6 karakter wajib diisi";
+      return;
+    }
+    if (db.users.some(u => u.email === email)) {
+      errEl.textContent = "Email sudah terdaftar";
+      return;
+    }
+    const user = { email, name, password };
+    db.users.push(user);
+    db.sessionEmail = email;
+    saveDb(db);
+    startSession(user);
+  } else {
+    const user = db.users.find(u => u.email === email && u.password === password);
+    if (!user) { errEl.textContent = "Email atau password salah"; return; }
+    db.sessionEmail = email;
+    saveDb(db);
+    startSession(user);
+  }
+}
+
+function logout() {
+  const db = getDb();
+  db.sessionEmail = null;
+  saveDb(db);
+  currentUser = null;
+  document.getElementById("authSection").classList.remove("hidden");
+  document.getElementById("appSection").classList.add("hidden");
+  document.getElementById("logoutBtn").classList.add("hidden");
+  document.getElementById("userLabel").textContent = "Belum masuk";
+}
+
+function startSession(user) {
+  currentUser = user;
+  document.getElementById("authSection").classList.add("hidden");
+  document.getElementById("appSection").classList.remove("hidden");
+  document.getElementById("logoutBtn").classList.remove("hidden");
+  document.getElementById("userLabel").textContent = `${user.name} (${user.email})`;
+  renderAll();
+}
+
+function showTab(name, btn) {
+  ["chart", "tx", "plan", "history"].forEach(t => document.getElementById("tab-" + t).classList.add("hidden"));
+  document.getElementById("tab-" + name).classList.remove("hidden");
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+function setTxType(type) {
+  txType = type;
+  document.getElementById("btnExpense").classList.toggle("active", type === "expense");
+  document.getElementById("btnIncome").classList.toggle("active", type === "income");
+  document.getElementById("btnExpense").textContent = (type === "expense" ? "✓ " : "") + "Pengeluaran";
+  document.getElementById("btnIncome").textContent = (type === "income" ? "✓ " : "") + "Pemasukan";
+}
+
+function setChartMode(mode) {
+  chartMode = mode;
+  document.getElementById("btnDaily").classList.toggle("primary", mode === "daily");
+  document.getElementById("btnMonthly").classList.toggle("primary", mode === "monthly");
+  document.getElementById("chartTitle").textContent = mode === "daily" ? "Grafik Per Hari" : "Grafik Per Bulan";
+  renderAll();
+}
+
+function addTransaction() {
+  const title = document.getElementById("txTitle").value.trim();
+  const category = document.getElementById("txCategory").value.trim() || "Umum";
+  const amount = parseDots(document.getElementById("txAmount").value);
+  const txDate = document.getElementById("txDate").value;
+  if (!title || amount <= 0 || !txDate) return;
+  const db = getDb();
+  db.transactions.push({ id: Date.now(), email: currentUser.email, type: txType, title, category, amount, txDate });
+  saveDb(db);
+  document.getElementById("txTitle").value = "";
+  document.getElementById("txAmount").value = "";
+  renderAll();
+}
+
+function delTx(id) {
+  const db = getDb();
+  db.transactions = db.transactions.filter(t => !(t.id === id && t.email === currentUser.email));
+  saveDb(db);
+  renderAll();
+}
+
+function addPlan() {
+  const itemName = document.getElementById("planName").value.trim();
+  const price = parseDots(document.getElementById("planPrice").value);
+  const priority = document.getElementById("planPriority").value;
+  if (!itemName || price <= 0) return;
+  const db = getDb();
+  db.plans.push({ id: Date.now(), email: currentUser.email, itemName, price, month: monthPicker.value, priority, status: "planned" });
+  saveDb(db);
+  document.getElementById("planName").value = "";
+  document.getElementById("planPrice").value = "";
+  renderAll();
+}
+
+function buyPlan(id) {
+  const db = getDb();
+  const p = db.plans.find(x => x.id === id && x.email === currentUser.email);
+  if (p && p.status !== "purchased") {
+    p.status = "purchased";
+    db.transactions.push({
+      id: Date.now(), email: currentUser.email, type: "expense",
+      title: "Beli: " + p.itemName, category: "Planning Pembelian",
+      amount: p.price, txDate: new Date().toISOString().slice(0, 10)
+    });
+    saveDb(db);
+    renderAll();
+  }
+}
+
+function delPlan(id) {
+  const db = getDb();
+  db.plans = db.plans.filter(p => !(p.id === id && p.email === currentUser.email));
+  saveDb(db);
+  renderAll();
+}
+
+function renderAll() {
+  const db = getDb();
+  const m = monthPicker.value;
+  const userTxs = db.transactions.filter(t => t.email === currentUser.email);
+  const monthTxs = userTxs.filter(t => t.txDate.startsWith(m)).sort((a, b) => b.txDate.localeCompare(a.txDate));
+  const monthPlans = db.plans.filter(p => p.email === currentUser.email && p.month === m);
+
+  const totalInc = userTxs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+  const totalExp = userTxs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  const mInc = monthTxs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+  const mExp = monthTxs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  const mPlan = monthPlans.filter(p => p.status === "planned").reduce((s, p) => s + p.price, 0);
+
+  document.getElementById("statBalance").textContent = idr(totalInc - totalExp);
+  document.getElementById("statIncome").textContent = idr(mInc);
+  document.getElementById("statExpense").textContent = idr(mExp);
+  document.getElementById("statPlan").textContent = idr(mPlan);
+
+  document.getElementById("txBody").innerHTML = monthTxs.map(t => `
+    <tr>
+      <td>${t.txDate}</td>
+      <td class="${t.type}">${t.type === "income" ? "Pemasukan" : "Pengeluaran"}</td>
+      <td>${t.title}</td><td>${t.category}</td><td>${idr(t.amount)}</td>
+      <td><button class="danger" onclick="delTx(${t.id})">Hapus</button></td>
+    </tr>`).join("");
+
+  document.getElementById("planBody").innerHTML = monthPlans.map(p => `
+    <tr>
+      <td>${p.itemName}</td><td>${idr(p.price)}</td><td>${p.priority}</td><td>${p.status}</td>
+      <td>${p.status === "planned" ? `<button class="primary" onclick="buyPlan(${p.id})">Beli</button> ` : ""}<button class="danger" onclick="delPlan(${p.id})">Hapus</button></td>
+    </tr>`).join("");
+
+  const byMonth = {};
+  userTxs.forEach(t => {
+    const ym = t.txDate.slice(0, 7);
+    if (!byMonth[ym]) byMonth[ym] = { inc: 0, exp: 0 };
+    if (t.type === "income") byMonth[ym].inc += t.amount; else byMonth[ym].exp += t.amount;
+  });
+  let running = 0;
+  const histRows = Object.keys(byMonth).sort().map(ym => {
+    const net = byMonth[ym].inc - byMonth[ym].exp;
+    running += net;
+    return { ym, inc: byMonth[ym].inc, exp: byMonth[ym].exp, net, bal: running };
+  });
+  document.getElementById("historyBody").innerHTML = [...histRows].reverse().map(h => `
+    <tr><td>${h.ym}</td><td class="income">${idr(h.inc)}</td><td class="expense">${idr(h.exp)}</td><td>${idr(h.net)}</td><td><b>${idr(h.bal)}</b></td></tr>`).join("");
+
+  renderChart(m, monthTxs, histRows);
+}
+
+function renderChart(month, monthTxs, histRows) {
+  const ctx = document.getElementById("mainChart");
+  if (chartInstance) chartInstance.destroy();
+  let labels = [], incData = [], expData = [];
+  if (chartMode === "daily") {
+    const [y, m] = month.split("-").map(Number);
+    const days = new Date(y, m, 0).getDate();
+    for (let d = 1; d <= days; d++) {
+      const ds = `${month}-${String(d).padStart(2, "0")}`;
+      labels.push(String(d));
+      incData.push(monthTxs.filter(t => t.txDate === ds && t.type === "income").reduce((s, t) => s + t.amount, 0));
+      expData.push(monthTxs.filter(t => t.txDate === ds && t.type === "expense").reduce((s, t) => s + t.amount, 0));
+    }
+  } else {
+    histRows.slice(-12).forEach(h => { labels.push(h.ym); incData.push(h.inc); expData.push(h.exp); });
+  }
+  chartInstance = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "Pemasukan", data: incData, backgroundColor: "#22c55e" },
+        { label: "Pengeluaran", data: expData, backgroundColor: "#ef4444" }
+      ]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+  });
+}
+
+function exportExcel() {
+  const db = getDb(), m = monthPicker.value;
+  const txs = db.transactions.filter(t => t.email === currentUser.email && t.txDate.startsWith(m));
+  const plans = db.plans.filter(p => p.email === currentUser.email && p.month === m);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txs), "Transaksi");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(plans), "Planning");
+  XLSX.writeFile(wb, `finansialku_${m}.xlsx`);
+}
+
+function exportPdfSlip() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const db = getDb(), m = monthPicker.value;
+  const txs = db.transactions.filter(t => t.email === currentUser.email && t.txDate.startsWith(m));
+  const incomes = txs.filter(t => t.type === "income");
+  const expenses = txs.filter(t => t.type === "expense");
+  const mInc = incomes.reduce((s, t) => s + t.amount, 0);
+  const mExp = expenses.reduce((s, t) => s + t.amount, 0);
+
+  doc.setFillColor(30, 58, 138);
+  doc.rect(10, 10, 190, 20, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(13);
+  doc.text("FINANSIALKU - SLIP LAPORAN KEUANGAN", 15, 20);
+  doc.setFontSize(9);
+  doc.text(`Periode: ${m} | ${currentUser.name} (${currentUser.email})`, 15, 26);
+
+  doc.setFillColor(22, 101, 52); doc.rect(10, 35, 92, 8, "F");
+  doc.setFillColor(153, 27, 27); doc.rect(108, 35, 92, 8, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.text("A. PEMASUKAN (PENDAPATAN)", 13, 40.5);
+  doc.text("B. PENGELUARAN (BIAYA)", 111, 40.5);
+
+  doc.setTextColor(15, 23, 42);
+  let y = 50;
+  const maxR = Math.max(incomes.length, expenses.length, 1);
+  for (let i = 0; i < maxR; i++) {
+    if (incomes[i]) {
+      doc.text(`${incomes[i].txDate.slice(5)} ${incomes[i].title.slice(0, 18)}`, 12, y);
+      doc.text(idr(incomes[i].amount), 100, y, { align: "right" });
+    }
+    if (expenses[i]) {
+      doc.text(`${expenses[i].txDate.slice(5)} ${expenses[i].title.slice(0, 18)}`, 110, y);
+      doc.text(idr(expenses[i].amount), 198, y, { align: "right" });
+    }
+    y += 7;
+  }
+  y += 4;
+  doc.line(10, y, 102, y); doc.line(108, y, 200, y);
+  y += 7;
+  doc.text("TOTAL PEMASUKAN", 12, y); doc.text(idr(mInc), 100, y, { align: "right" });
+  doc.text("TOTAL PENGELUARAN", 110, y); doc.text(idr(mExp), 198, y, { align: "right" });
+  y += 10;
+  doc.text(`PENERIMAAN BERSIH (${m}): ${idr(mInc - mExp)}`, 12, y);
+  doc.save(`slip_finansialku_${m}.pdf`);
+}
+
+(function boot() {
+  const db = getDb();
+  if (db.sessionEmail) {
+    const u = db.users.find(x => x.email === db.sessionEmail);
+    if (u) startSession(u);
+  }
+})();
+</script>
+</body>
+</html>
