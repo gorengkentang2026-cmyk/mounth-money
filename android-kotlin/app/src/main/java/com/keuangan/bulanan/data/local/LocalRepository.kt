@@ -5,7 +5,7 @@ import android.content.Context
 import com.keuangan.bulanan.data.model.*
 import java.security.MessageDigest
 import java.time.LocalDate
-import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
 class LocalRepository(context: Context) {
     private val dbHelper = AppDatabaseHelper(context)
@@ -43,7 +43,7 @@ class LocalRepository(context: Context) {
             return Result.failure(IllegalArgumentException("Nama, email, dan password minimal 6 karakter wajib diisi"))
         }
         val db = dbHelper.writableDatabase
-        db.rawQuery("SELECT id FROM users WHERE email = ?", arrayOf(cleanEmail)).use { c ->
+        db.rawQuery("SELECT id FROM users WHERE LOWER(email) = ?", arrayOf(cleanEmail)).use { c ->
             if (c.moveToFirst()) {
                 return Result.failure(IllegalStateException("Email sudah terdaftar"))
             }
@@ -61,7 +61,7 @@ class LocalRepository(context: Context) {
         val cleanEmail = email.trim().lowercase()
         val db = dbHelper.readableDatabase
         db.rawQuery(
-            "SELECT id, password_hash FROM users WHERE email = ?",
+            "SELECT id, password_hash FROM users WHERE LOWER(email) = ?",
             arrayOf(cleanEmail)
         ).use { c ->
             if (c.moveToFirst()) {
@@ -77,19 +77,24 @@ class LocalRepository(context: Context) {
 
     fun loginWithGoogle(googleId: String, email: String, name: String, avatarUrl: String): Result<UserDto> {
         val cleanEmail = email.trim().lowercase()
+        if (cleanEmail.isBlank()) {
+            return Result.failure(IllegalArgumentException("Email akun Google tidak ditemukan"))
+        }
+        val effectiveGoogleId = googleId.ifBlank { "google:$cleanEmail" }
         val db = dbHelper.writableDatabase
         var existingId: Int? = null
 
         db.rawQuery(
-            "SELECT id FROM users WHERE google_id = ? OR email = ?",
-            arrayOf(googleId, cleanEmail)
+            "SELECT id FROM users WHERE google_id = ? OR LOWER(email) = ?",
+            arrayOf(effectiveGoogleId, cleanEmail)
         ).use { c ->
             if (c.moveToFirst()) existingId = c.getInt(0)
         }
 
         val userId = if (existingId != null) {
             val cv = ContentValues().apply {
-                put("google_id", googleId)
+                put("google_id", effectiveGoogleId)
+                if (name.isNotBlank()) put("name", name)
                 if (avatarUrl.isNotBlank()) put("avatar_url", avatarUrl)
             }
             db.update("users", cv, "id = ?", arrayOf(existingId.toString()))
@@ -98,7 +103,7 @@ class LocalRepository(context: Context) {
             val cv = ContentValues().apply {
                 put("name", name.ifBlank { cleanEmail.substringBefore("@") })
                 put("email", cleanEmail)
-                put("google_id", googleId)
+                put("google_id", effectiveGoogleId)
                 put("avatar_url", avatarUrl)
             }
             db.insert("users", null, cv).toInt()
@@ -106,19 +111,25 @@ class LocalRepository(context: Context) {
         return Result.success(getUserById(userId)!!)
     }
 
-    fun linkGoogleAccount(userId: Int, googleId: String, avatarUrl: String): Result<UserDto> {
+    fun linkGoogleAccount(userId: Int, googleId: String, googleEmail: String, avatarUrl: String): Result<UserDto> {
+        val cleanEmail = googleEmail.trim().lowercase()
+        val effectiveGoogleId = googleId.ifBlank { "google:$cleanEmail" }
         val db = dbHelper.writableDatabase
+
         db.rawQuery(
-            "SELECT id FROM users WHERE google_id = ? AND id != ?",
-            arrayOf(googleId, userId.toString())
+            "SELECT id FROM users WHERE (google_id = ? OR LOWER(email) = ?) AND id != ?",
+            arrayOf(effectiveGoogleId, cleanEmail, userId.toString())
         ).use { c ->
             if (c.moveToFirst()) {
-                return Result.failure(IllegalStateException("Akun Google ini sudah dipakai oleh pengguna lain"))
+                return Result.failure(
+                    IllegalStateException("Akun Google ($cleanEmail) sudah memiliki akun sendiri. Silakan login langsung pakai Google agar riwayat tidak terpisah.")
+                )
             }
         }
         val cv = ContentValues().apply {
-            put("google_id", googleId)
-            put("avatar_url", avatarUrl)
+            put("google_id", effectiveGoogleId)
+            if (cleanEmail.isNotBlank()) put("email", cleanEmail)
+            if (avatarUrl.isNotBlank()) put("avatar_url", avatarUrl)
         }
         db.update("users", cv, "id = ?", arrayOf(userId.toString()))
         return Result.success(getUserById(userId)!!)
@@ -129,7 +140,7 @@ class LocalRepository(context: Context) {
         dbHelper.writableDatabase.update("users", cv, "id = ?", arrayOf(userId.toString()))
     }
 
-    fun getSummary(userId: Int, month: String): SummaryResponse {
+    fun getSummaryByRange(userId: Int, startDate: String, endDate: String, activeMonth: String): SummaryResponse {
         val db = dbHelper.readableDatabase
         var totalIncome = 0.0
         var totalExpense = 0.0
@@ -148,20 +159,21 @@ class LocalRepository(context: Context) {
             }
         }
 
-        var monthIncome = 0.0
-        var monthExpense = 0.0
+        var rangeIncome = 0.0
+        var rangeExpense = 0.0
         db.rawQuery(
             """
             SELECT
                 COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0)
-            FROM transactions WHERE user_id = ? AND substr(tx_date, 1, 7) = ?
+            FROM transactions
+            WHERE user_id = ? AND tx_date >= ? AND tx_date <= ?
             """.trimIndent(),
-            arrayOf(userId.toString(), month)
+            arrayOf(userId.toString(), startDate, endDate)
         ).use { c ->
             if (c.moveToFirst()) {
-                monthIncome = c.getDouble(0)
-                monthExpense = c.getDouble(1)
+                rangeIncome = c.getDouble(0)
+                rangeExpense = c.getDouble(1)
             }
         }
 
@@ -174,7 +186,7 @@ class LocalRepository(context: Context) {
                 COUNT(CASE WHEN status = 'planned' THEN 1 END)
             FROM purchase_plans WHERE user_id = ? AND target_month = ?
             """.trimIndent(),
-            arrayOf(userId.toString(), month)
+            arrayOf(userId.toString(), activeMonth)
         ).use { c ->
             if (c.moveToFirst()) {
                 plannedTotal = c.getDouble(0)
@@ -183,26 +195,26 @@ class LocalRepository(context: Context) {
         }
 
         return SummaryResponse(
-            month = month,
+            month = "$startDate s/d $endDate",
             totalBalance = totalIncome - totalExpense,
-            monthIncome = monthIncome,
-            monthExpense = monthExpense,
-            monthNet = monthIncome - monthExpense,
+            monthIncome = rangeIncome,
+            monthExpense = rangeExpense,
+            monthNet = rangeIncome - rangeExpense,
             plannedTotal = plannedTotal,
             plannedCount = plannedCount
         )
     }
 
-    fun getTransactions(userId: Int, month: String): List<TransactionDto> {
+    fun getTransactionsByRange(userId: Int, startDate: String, endDate: String): List<TransactionDto> {
         val list = mutableListOf<TransactionDto>()
         dbHelper.readableDatabase.rawQuery(
             """
             SELECT id, type, title, category, amount, tx_date, notes
             FROM transactions
-            WHERE user_id = ? AND substr(tx_date, 1, 7) = ?
+            WHERE user_id = ? AND tx_date >= ? AND tx_date <= ?
             ORDER BY tx_date DESC, id DESC
             """.trimIndent(),
-            arrayOf(userId.toString(), month)
+            arrayOf(userId.toString(), startDate, endDate)
         ).use { c ->
             while (c.moveToNext()) {
                 list.add(
@@ -323,33 +335,42 @@ class LocalRepository(context: Context) {
         )
     }
 
-    fun getDailyAnalytics(userId: Int, month: String): Pair<List<DailyPointDto>, List<CategoryTotalDto>> {
-        val ym = YearMonth.parse(month)
-        val daysInMonth = ym.lengthOfMonth()
-        val byDay = mutableMapOf<Int, Pair<Double, Double>>()
+    fun getDailyAnalyticsByRange(
+        userId: Int,
+        startDateStr: String,
+        endDateStr: String
+    ): Pair<List<DailyPointDto>, List<CategoryTotalDto>> {
+        val start = runCatching { LocalDate.parse(startDateStr) }.getOrElse { LocalDate.now().withDayOfMonth(1) }
+        val end = runCatching { LocalDate.parse(endDateStr) }.getOrElse { LocalDate.now() }
+        val safeEnd = if (end.isBefore(start)) start else end
+        val totalDays = ChronoUnit.DAYS.between(start, safeEnd).toInt().coerceAtMost(90)
+
+        val byDate = mutableMapOf<String, Pair<Double, Double>>()
         val db = dbHelper.readableDatabase
 
         db.rawQuery(
             """
-            SELECT CAST(substr(tx_date, 9, 2) AS INTEGER) AS day,
+            SELECT tx_date,
                    COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0),
                    COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0)
             FROM transactions
-            WHERE user_id = ? AND substr(tx_date, 1, 7) = ?
-            GROUP BY day
+            WHERE user_id = ? AND tx_date >= ? AND tx_date <= ?
+            GROUP BY tx_date
             """.trimIndent(),
-            arrayOf(userId.toString(), month)
+            arrayOf(userId.toString(), start.toString(), safeEnd.toString())
         ).use { c ->
             while (c.moveToNext()) {
-                byDay[c.getInt(0)] = c.getDouble(1) to c.getDouble(2)
+                byDate[c.getString(0)] = c.getDouble(1) to c.getDouble(2)
             }
         }
 
-        val dailyPoints = (1..daysInMonth).map { d ->
-            val pair = byDay[d] ?: (0.0 to 0.0)
+        val dailyPoints = (0..totalDays).map { offset ->
+            val d = start.plusDays(offset.toLong())
+            val ds = d.toString()
+            val pair = byDate[ds] ?: (0.0 to 0.0)
             DailyPointDto(
-                day = d,
-                date = "$month-${d.toString().padStart(2, '0')}",
+                day = d.dayOfMonth,
+                date = ds,
                 income = pair.first,
                 expense = pair.second
             )
@@ -360,11 +381,11 @@ class LocalRepository(context: Context) {
             """
             SELECT type, category, COALESCE(SUM(amount), 0) AS total
             FROM transactions
-            WHERE user_id = ? AND substr(tx_date, 1, 7) = ?
+            WHERE user_id = ? AND tx_date >= ? AND tx_date <= ?
             GROUP BY type, category
             ORDER BY total DESC
             """.trimIndent(),
-            arrayOf(userId.toString(), month)
+            arrayOf(userId.toString(), start.toString(), safeEnd.toString())
         ).use { c ->
             while (c.moveToNext()) {
                 categories.add(CategoryTotalDto(c.getString(0), c.getString(1), c.getDouble(2)))

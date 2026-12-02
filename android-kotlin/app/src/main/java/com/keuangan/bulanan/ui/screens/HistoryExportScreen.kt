@@ -64,7 +64,11 @@ fun HistoryExportScreen(
                         }
                     }
                     if (user?.googleLinked == true) {
-                        Text("Akun Google: Terhubung", color = Color(0xFF16A34A), style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Terhubung ke Google: ${user.email}",
+                            color = Color(0xFF16A34A),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     } else {
                         OutlinedButton(onClick = onLinkGoogle, modifier = Modifier.fillMaxWidth()) {
                             Text("Sambungkan dengan Akun Google")

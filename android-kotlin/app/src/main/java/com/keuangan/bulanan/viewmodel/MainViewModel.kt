@@ -13,9 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.NumberFormat
+import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 
 data class UiState(
     val isLoading: Boolean = false,
@@ -23,6 +22,8 @@ data class UiState(
     val message: String? = null,
     val user: UserDto? = null,
     val selectedMonth: String = YearMonth.now().toString(),
+    val startDate: String = YearMonth.now().atDay(1).toString(),
+    val endDate: String = YearMonth.now().atEndOfMonth().toString(),
     val summary: SummaryResponse? = null,
     val transactions: List<TransactionDto> = emptyList(),
     val plans: List<PurchasePlanDto> = emptyList(),
@@ -66,6 +67,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(error = null, message = null) }
     }
 
+    fun reportError(msg: String) {
+        _uiState.update { it.copy(error = msg) }
+    }
+
     fun setThemeMode(mode: String) {
         viewModelScope.launch {
             prefs.saveThemeMode(mode)
@@ -77,8 +82,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectMonth(month: String) {
-        _uiState.update { it.copy(selectedMonth = month) }
+        val ym = runCatching { YearMonth.parse(month) }.getOrElse { YearMonth.now() }
+        _uiState.update {
+            it.copy(
+                selectedMonth = ym.toString(),
+                startDate = ym.atDay(1).toString(),
+                endDate = ym.atEndOfMonth().toString()
+            )
+        }
         refreshDashboard()
+    }
+
+    fun selectDateRange(start: String, end: String) {
+        val s = runCatching { LocalDate.parse(start) }.getOrNull()
+        val e = runCatching { LocalDate.parse(end) }.getOrNull()
+        if (s == null || e == null) {
+            _uiState.update { it.copy(error = "Format tanggal harus YYYY-MM-DD (contoh: 2026-11-25)") }
+            return
+        }
+        val (from, to) = if (e.isBefore(s)) e to s else s to e
+        _uiState.update {
+            it.copy(
+                startDate = from.toString(),
+                endDate = to.toString(),
+                selectedMonth = YearMonth.from(to).toString(),
+                message = "Menampilkan data ${from} s/d ${to}"
+            )
+        }
+        refreshDashboard()
+    }
+
+    fun selectPaydayCycle() {
+        val ym = runCatching { YearMonth.parse(_uiState.value.selectedMonth) }.getOrElse { YearMonth.now() }
+        val prev = ym.minusMonths(1)
+        selectDateRange(prev.atDay(25).toString(), ym.atDay(24).toString())
     }
 
     fun login(email: String, password: String) {
@@ -119,7 +156,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             result.onSuccess { user ->
                 prefs.saveUserId(user.id)
                 prefs.saveThemeMode(user.themeMode)
-                _uiState.update { it.copy(isLoading = false, user = user) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        user = user,
+                        message = "Masuk dengan Google (${user.email}) — riwayat dimuat"
+                    )
+                }
                 refreshDashboard()
             }.onFailure { e ->
                 _uiState.update { it.copy(isLoading = false, error = e.message ?: "Google Sign-In gagal") }
@@ -127,19 +170,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun linkGoogleAccount(googleId: String, avatarUrl: String) {
+    fun linkGoogleAccount(googleId: String, googleEmail: String, avatarUrl: String) {
         val uid = _uiState.value.user?.id ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result = withContext(Dispatchers.IO) {
-                repo.linkGoogleAccount(uid, googleId, avatarUrl)
+                repo.linkGoogleAccount(uid, googleId, googleEmail, avatarUrl)
             }
             result.onSuccess { user ->
                 _uiState.update {
-                    it.copy(isLoading = false, user = user, message = "Akun Google berhasil disambungkan")
+                    it.copy(isLoading = false, user = user, message = "Akun Google (${user.email}) berhasil ditautkan")
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Gagal menyambungkan Google") }
+                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Gagal menautkan Google") }
             }
         }
     }
@@ -147,20 +190,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun logout() {
         viewModelScope.launch {
             prefs.saveUserId(null)
-            _uiState.value = UiState(selectedMonth = _uiState.value.selectedMonth)
+            _uiState.value = UiState(
+                selectedMonth = _uiState.value.selectedMonth,
+                startDate = _uiState.value.startDate,
+                endDate = _uiState.value.endDate
+            )
         }
     }
 
     fun refreshDashboard() {
         val uid = _uiState.value.user?.id ?: return
         val month = _uiState.value.selectedMonth
+        val start = _uiState.value.startDate
+        val end = _uiState.value.endDate
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             withContext(Dispatchers.IO) {
-                val sum = repo.getSummary(uid, month)
-                val txs = repo.getTransactions(uid, month)
+                val sum = repo.getSummaryByRange(uid, start, end, month)
+                val txs = repo.getTransactionsByRange(uid, start, end)
                 val plans = repo.getPlans(uid, month)
-                val (daily, cats) = repo.getDailyAnalytics(uid, month)
+                val (daily, cats) = repo.getDailyAnalyticsByRange(uid, start, end)
                 val hist = repo.getMonthlyHistory(uid)
                 _uiState.update {
                     it.copy(
@@ -225,7 +274,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun downloadAndOpenExport(isExcel: Boolean) {
         val user = _uiState.value.user ?: return
-        val month = _uiState.value.selectedMonth
+        val periodLabel = "${_uiState.value.startDate}_sd_${_uiState.value.endDate}"
         val summary = _uiState.value.summary ?: return
         val txs = _uiState.value.transactions
         val plans = _uiState.value.plans
@@ -236,9 +285,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val ctx = getApplication<Application>()
                 withContext(Dispatchers.IO) {
                     if (isExcel) {
-                        LocalExportService.exportExcel(ctx, user, month, summary, txs, plans)
+                        LocalExportService.exportExcel(ctx, user, periodLabel, summary, txs, plans)
                     } else {
-                        LocalExportService.exportPdf(ctx, user, month, summary, txs, plans)
+                        LocalExportService.exportPdf(ctx, user, periodLabel, summary, txs, plans)
                     }
                 }
             }.onSuccess { file ->

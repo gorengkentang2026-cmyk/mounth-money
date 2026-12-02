@@ -11,8 +11,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -33,6 +35,7 @@ class MainActivity : ComponentActivity() {
             val snackbarHostState = remember { SnackbarHostState() }
 
             var linkGoogleMode by remember { mutableStateOf(false) }
+            var showDateRangeDialog by remember { mutableStateOf(false) }
 
             val googleLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
@@ -41,16 +44,31 @@ class MainActivity : ComponentActivity() {
                     val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
                     runCatching { task.getResult(ApiException::class.java) }
                         .onSuccess { account ->
-                            val googleId = account.id ?: account.email ?: return@onSuccess
-                            val email = account.email ?: return@onSuccess
+                            val email = account.email
+                            if (email.isNullOrBlank()) {
+                                vm.reportError("Gagal membaca email dari Akun Google.")
+                                return@onSuccess
+                            }
+                            val googleId = account.id ?: "google:$email"
                             val name = account.displayName ?: email.substringBefore("@")
                             val avatar = account.photoUrl?.toString() ?: ""
                             if (linkGoogleMode) {
-                                vm.linkGoogleAccount(googleId, avatar)
+                                vm.linkGoogleAccount(googleId, email, avatar)
                             } else {
                                 vm.loginWithGoogle(googleId, email, name, avatar)
                             }
                         }
+                        .onFailure { e ->
+                            val code = (e as? ApiException)?.statusCode
+                            val detail = if (code == 10) {
+                                "Google Sign-In belum terdaftar SHA-1 di Google Cloud Console (kode 10)."
+                            } else {
+                                "Login Google gagal (kode ${code ?: "-"}): ${e.localizedMessage ?: "dibatalkan"}"
+                            }
+                            vm.reportError(detail)
+                        }
+                } else {
+                    vm.reportError("Login Google dibatalkan.")
                 }
             }
 
@@ -58,9 +76,12 @@ class MainActivity : ComponentActivity() {
                 linkGoogleMode = isLinking
                 val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                     .requestEmail()
+                    .requestProfile()
                     .build()
                 val client = GoogleSignIn.getClient(context, gso)
-                googleLauncher.launch(client.signInIntent)
+                client.signOut().addOnCompleteListener {
+                    googleLauncher.launch(client.signInIntent)
+                }
             }
 
             LaunchedEffect(state.error, state.message) {
@@ -87,6 +108,7 @@ class MainActivity : ComponentActivity() {
                                     val ym = YearMonth.parse(state.selectedMonth).plusMonths(1)
                                     vm.selectMonth(ym.toString())
                                 },
+                                onOpenDateFilter = { showDateRangeDialog = true },
                                 onToggleTheme = {
                                     val next = if (themeMode == "dark") "light" else "dark"
                                     vm.setThemeMode(next)
@@ -110,9 +132,67 @@ class MainActivity : ComponentActivity() {
                             vm = vm,
                             themeMode = themeMode,
                             onLinkGoogle = { launchGoogleSignIn(isLinking = true) },
+                            onOpenDateFilter = { showDateRangeDialog = true },
                             modifier = Modifier.padding(innerPadding)
                         )
                     }
+                }
+
+                if (showDateRangeDialog) {
+                    var startInput by remember(state.startDate) { mutableStateOf(state.startDate) }
+                    var endInput by remember(state.endDate) { mutableStateOf(state.endDate) }
+
+                    AlertDialog(
+                        onDismissRequest = { showDateRangeDialog = false },
+                        title = { Text("Pilih Rentang Tanggal") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "Contoh: 2026-11-25 sampai 2026-12-24",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            vm.selectMonth(state.selectedMonth)
+                                            showDateRangeDialog = false
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Bulan Ini") }
+                                    OutlinedButton(
+                                        onClick = {
+                                            vm.selectPaydayCycle()
+                                            showDateRangeDialog = false
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Tgl 25 - 24") }
+                                }
+                                OutlinedTextField(
+                                    value = startInput,
+                                    onValueChange = { startInput = it },
+                                    label = { Text("Dari Tanggal (YYYY-MM-DD)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = endInput,
+                                    onValueChange = { endInput = it },
+                                    label = { Text("Sampai Tanggal (YYYY-MM-DD)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = {
+                                vm.selectDateRange(startInput.trim(), endInput.trim())
+                                showDateRangeDialog = false
+                            }) { Text("Terapkan") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showDateRangeDialog = false }) { Text("Batal") }
+                        }
+                    )
                 }
             }
         }
@@ -126,16 +206,23 @@ private fun KeuanganTopBar(
     themeMode: String,
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    onOpenDateFilter: () -> Unit,
     onToggleTheme: () -> Unit
 ) {
     TopAppBar(
-        title = { Text("Finansialku ($selectedMonth)") },
+        title = { Text("Finansialku") },
         actions = {
             IconButton(onClick = onPrevMonth) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Bulan Sebelumnya")
             }
+            TextButton(onClick = onOpenDateFilter) {
+                Text(selectedMonth)
+            }
             IconButton(onClick = onNextMonth) {
                 Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Bulan Berikutnya")
+            }
+            IconButton(onClick = onOpenDateFilter) {
+                Icon(Icons.Default.DateRange, contentDescription = "Pilih Rentang Tanggal")
             }
             IconButton(onClick = onToggleTheme) {
                 Icon(
@@ -152,12 +239,38 @@ private fun MainLoggedInContent(
     vm: MainViewModel,
     themeMode: String,
     onLinkGoogle: () -> Unit,
+    onOpenDateFilter: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by vm.uiState.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(modifier = modifier.fillMaxSize()) {
+        // Active Date Range Banner
+        Surface(
+            onClick = onOpenDateFilter,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Periode: ${state.startDate} s/d ${state.endDate}",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Text(
+                    text = "Ubah Tanggal",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
         Box(modifier = Modifier.weight(1f)) {
             when (selectedTab) {
                 0 -> DashboardScreen(state = state)
@@ -174,7 +287,7 @@ private fun MainLoggedInContent(
                 )
                 3 -> HistoryExportScreen(
                     user = state.user,
-                    selectedMonth = state.selectedMonth,
+                    selectedMonth = "${state.startDate} s/d ${state.endDate}",
                     themeMode = themeMode,
                     history = state.monthlyHistory,
                     onDownloadExcel = { vm.downloadAndOpenExport(isExcel = true) },
