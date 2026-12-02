@@ -2,6 +2,7 @@ package com.keuangan.bulanan.viewmodel
 
 import android.app.Application
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -41,6 +43,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val lang: StateFlow<String> = prefs.langFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, "id"
+    )
+    val customBgHex: StateFlow<String> = prefs.customBgFlow.stateIn(
+        viewModelScope, SharingStarted.Eagerly, ""
+    )
+    val customAccentHex: StateFlow<String> = prefs.customAccentFlow.stateIn(
+        viewModelScope, SharingStarted.Eagerly, ""
     )
     private val userIdFlow: StateFlow<Int?> = prefs.userIdFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, null
@@ -87,6 +95,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLang(newLang: String) {
         viewModelScope.launch {
             prefs.saveLang(newLang)
+        }
+    }
+
+    fun setCustomColors(bgHex: String, accentHex: String) {
+        viewModelScope.launch {
+            prefs.saveCustomColors(bgHex.trim(), accentHex.trim())
+            _uiState.update { it.copy(message = "Warna tampilan diperbarui") }
+        }
+    }
+
+    fun updateProfile(newName: String, pickedImageUri: Uri?) {
+        val uid = _uiState.value.user?.id ?: return
+        viewModelScope.launch {
+            var savedPath = _uiState.value.user?.avatarUrl ?: ""
+            if (pickedImageUri != null) {
+                val ctx = getApplication<Application>()
+                val avatarDir = File(ctx.filesDir, "avatars").apply { mkdirs() }
+                val dest = File(avatarDir, "avatar_${uid}_${System.currentTimeMillis()}.jpg")
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        ctx.contentResolver.openInputStream(pickedImageUri)?.use { input ->
+                            dest.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                    savedPath = dest.absolutePath
+                }
+            }
+            val result = withContext(Dispatchers.IO) {
+                repo.updateUserProfile(uid, newName, savedPath)
+            }
+            result.onSuccess { updatedUser ->
+                _uiState.update {
+                    it.copy(user = updatedUser, message = "Profil berhasil diperbarui")
+                }
+            }.onFailure { e ->
+                _uiState.update { it.copy(error = e.message ?: "Gagal memperbarui profil") }
+            }
         }
     }
 

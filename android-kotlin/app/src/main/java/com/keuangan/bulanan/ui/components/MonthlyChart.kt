@@ -40,36 +40,47 @@ fun MonthlyIncomeExpenseChart(
         monthlyHistory.sortedBy { it.month }.takeLast(12)
     }
 
-    val bars: List<Triple<String, Double, Double>> = if (mode == "daily") {
-        days.map { Triple(it.date, it.income, it.expense) }
-    } else {
-        monthlyChronological.map { Triple(it.month, it.totalIncome, it.totalExpense) }
+    val weeklyBars = remember(days) {
+        days.chunked(7).mapIndexed { idx, chunk ->
+            val label = "M${idx + 1} (${shortDateLabel(chunk.first().date)}-${shortDateLabel(chunk.last().date)})"
+            Triple(label, chunk.sumOf { it.income }, chunk.sumOf { it.expense })
+        }
+    }
+
+    val bars: List<Triple<String, Double, Double>> = when (mode) {
+        "daily" -> days.map { Triple(it.date, it.income, it.expense) }
+        "weekly" -> weeklyBars
+        else -> monthlyChronological.map { Triple(it.month, it.totalIncome, it.totalExpense) }
     }
 
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (mode == "daily") strings.dailyChart else strings.monthlyChart,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+            Text(
+                text = when (mode) {
+                    "daily" -> strings.dailyChart
+                    "weekly" -> strings.weeklyChart
+                    else -> strings.monthlyChart
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = mode == "daily",
+                    onClick = { mode = "daily" },
+                    label = { Text(strings.perDay) }
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = mode == "daily",
-                        onClick = { mode = "daily" },
-                        label = { Text(strings.perDay) }
-                    )
-                    FilterChip(
-                        selected = mode == "monthly",
-                        onClick = { mode = "monthly" },
-                        label = { Text(strings.perMonth) }
-                    )
-                }
+                FilterChip(
+                    selected = mode == "weekly",
+                    onClick = { mode = "weekly" },
+                    label = { Text(strings.perWeek) }
+                )
+                FilterChip(
+                    selected = mode == "monthly",
+                    onClick = { mode = "monthly" },
+                    label = { Text(strings.perMonth) }
+                )
             }
 
             Spacer(modifier = Modifier.height(4.dp))

@@ -49,10 +49,17 @@ data class AppStrings(
     val monthlyHistory: String,
     val emptyHistory: String,
     val dailyChart: String,
+    val weeklyChart: String,
     val monthlyChart: String,
     val perDay: String,
+    val perWeek: String,
     val perMonth: String,
-    val tapChartHint: String
+    val tapChartHint: String,
+    val profileSettings: String,
+    val changePhoto: String,
+    val saveProfile: String,
+    val customColors: String,
+    val resetColors: String
 )
 
 fun stringsFor(lang: String): AppStrings {
@@ -106,10 +113,17 @@ fun stringsFor(lang: String): AppStrings {
             monthlyHistory = "Monthly History",
             emptyHistory = "No monthly history yet.",
             dailyChart = "Daily Chart",
+            weeklyChart = "Weekly Chart",
             monthlyChart = "Monthly Chart",
             perDay = "Daily",
+            perWeek = "Weekly",
             perMonth = "Monthly",
-            tapChartHint = "Tap any bar to view exact date & amount"
+            tapChartHint = "Tap any bar to view exact date & amount",
+            profileSettings = "Profile Settings",
+            changePhoto = "Change Photo",
+            saveProfile = "Save Profile",
+            customColors = "Background & Accent Colors",
+            resetColors = "Reset Colors"
         )
     } else {
         AppStrings(
@@ -161,10 +175,17 @@ fun stringsFor(lang: String): AppStrings {
             monthlyHistory = "Riwayat Bulanan",
             emptyHistory = "Belum ada riwayat transaksi bulanan.",
             dailyChart = "Grafik Per Hari",
+            weeklyChart = "Grafik Per Minggu",
             monthlyChart = "Grafik Per Bulan",
             perDay = "Per Hari",
+            perWeek = "Per Minggu",
             perMonth = "Per Bulan",
-            tapChartHint = "Ketuk batang grafik untuk melihat tanggal & nominal rinci"
+            tapChartHint = "Ketuk batang grafik untuk melihat tanggal & nominal rinci",
+            profileSettings = "Pengaturan Profil",
+            changePhoto = "Ubah Foto",
+            saveProfile = "Simpan Profil",
+            customColors = "Warna Background & Aksen",
+            resetColors = "Reset Warna"
         )
     }
 }

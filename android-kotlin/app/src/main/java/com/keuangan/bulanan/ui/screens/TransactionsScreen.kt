@@ -4,9 +4,12 @@ import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -97,17 +100,31 @@ fun TransactionsScreen(
     }
 
     if (showAddDialog) {
+        val presetCategories = listOf(
+            "Keperluan Rumah Tangga",
+            "Tagihan Rutin",
+            "Transportasi",
+            "Hiburan",
+            "Keagamaan",
+            "Sekolah",
+            "Gaji / Penghasilan",
+            "Lainnya"
+        )
         var type by remember { mutableStateOf("expense") }
         var title by remember { mutableStateOf("") }
-        var category by remember { mutableStateOf("Umum") }
+        var selectedPreset by remember { mutableStateOf("Keperluan Rumah Tangga") }
+        var customCategory by remember { mutableStateOf("") }
         var amountDigits by remember { mutableStateOf("") }
         var txDate by remember { mutableStateOf(LocalDate.now().toString()) }
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Tambah Transaksi") },
+            title = { Text(strings.addTransaction) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -132,13 +149,25 @@ fun TransactionsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = category,
-                        onValueChange = { category = it },
-                        label = { Text("Kategori") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Text("Kategori:", style = MaterialTheme.typography.labelMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(presetCategories) { cat ->
+                            FilterChip(
+                                selected = selectedPreset == cat,
+                                onClick = { selectedPreset = cat },
+                                label = { Text(cat) }
+                            )
+                        }
+                    }
+                    if (selectedPreset == "Lainnya") {
+                        OutlinedTextField(
+                            value = customCategory,
+                            onValueChange = { customCategory = it },
+                            label = { Text("Keterangan / Kategori Lainnya") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     OutlinedTextField(
                         value = amountDigits,
                         onValueChange = { input ->
@@ -174,14 +203,19 @@ fun TransactionsScreen(
             confirmButton = {
                 Button(onClick = {
                     val amount = amountDigits.toDoubleOrNull() ?: 0.0
+                    val finalCategory = if (selectedPreset == "Lainnya") {
+                        customCategory.ifBlank { "Lainnya" }
+                    } else {
+                        selectedPreset
+                    }
                     if (title.isNotBlank() && amount > 0) {
-                        onAddTransaction(type, title, category, amount, txDate)
+                        onAddTransaction(type, title, finalCategory, amount, txDate)
                         showAddDialog = false
                     }
-                }) { Text("Simpan") }
+                }) { Text(strings.save) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Batal") }
+                TextButton(onClick = { showAddDialog = false }) { Text(strings.cancel) }
             }
         )
     }

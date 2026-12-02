@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF18181B),
@@ -51,9 +52,20 @@ private val DarkColors = darkColorScheme(
     outline = Color(0xFF52525B)
 )
 
+fun parseHexColorOrNull(hex: String): Color? {
+    val clean = hex.trim().removePrefix("#")
+    if (clean.length != 6 && clean.length != 8) return null
+    return runCatching {
+        val colorInt = clean.toLong(16)
+        if (clean.length == 6) Color(colorInt or 0xFF000000L) else Color(colorInt)
+    }.getOrNull()
+}
+
 @Composable
 fun KeuanganTheme(
     themeMode: String = "system",
+    customBgHex: String = "",
+    customAccentHex: String = "",
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -61,8 +73,37 @@ fun KeuanganTheme(
         "light" -> false
         else -> isSystemInDarkTheme()
     }
+    var scheme = if (darkTheme) DarkColors else LightColors
+
+    val customBg = parseHexColorOrNull(customBgHex)
+    if (customBg != null) {
+        val isBgLight = customBg.luminance() > 0.45f
+        val onBg = if (isBgLight) Color(0xFF09090B) else Color(0xFFFAFAFA)
+        val surface = if (isBgLight) Color(0xFFFFFFFF) else Color(0xFF18181B)
+        val surfaceVar = if (isBgLight) Color(0xFFE4E4E7) else Color(0xFF27272A)
+        scheme = scheme.copy(
+            background = customBg,
+            onBackground = onBg,
+            surface = surface,
+            onSurface = onBg,
+            surfaceVariant = surfaceVar,
+            onSurfaceVariant = if (isBgLight) Color(0xFF52525B) else Color(0xFFA1A1AA)
+        )
+    }
+
+    val customAccent = parseHexColorOrNull(customAccentHex)
+    if (customAccent != null) {
+        val onAccent = if (customAccent.luminance() > 0.45f) Color(0xFF09090B) else Color(0xFFFFFFFF)
+        scheme = scheme.copy(
+            primary = customAccent,
+            onPrimary = onAccent,
+            secondary = customAccent,
+            onSecondary = onAccent
+        )
+    }
+
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = scheme,
         content = content
     )
 }

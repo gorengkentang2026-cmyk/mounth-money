@@ -145,6 +145,19 @@ class LocalRepository(context: Context) {
         dbHelper.writableDatabase.update("users", cv, "id = ?", arrayOf(userId.toString()))
     }
 
+    fun updateUserProfile(userId: Int, name: String, avatarUrl: String): Result<UserDto> {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) {
+            return Result.failure(IllegalArgumentException("Nama akun tidak boleh kosong"))
+        }
+        val cv = ContentValues().apply {
+            put("name", cleanName)
+            if (avatarUrl.isNotBlank()) put("avatar_url", avatarUrl)
+        }
+        dbHelper.writableDatabase.update("users", cv, "id = ?", arrayOf(userId.toString()))
+        return Result.success(getUserById(userId)!!)
+    }
+
     fun getSummaryByRange(userId: Int, startDate: String, endDate: String, activeMonth: String): SummaryResponse {
         val db = dbHelper.readableDatabase
         var totalIncome = 0.0

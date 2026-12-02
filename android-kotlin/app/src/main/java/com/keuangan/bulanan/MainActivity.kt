@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
             val state by vm.uiState.collectAsState()
             val themeMode by vm.themeMode.collectAsState()
             val lang by vm.lang.collectAsState()
+            val customBgHex by vm.customBgHex.collectAsState()
+            val customAccentHex by vm.customAccentHex.collectAsState()
             val strings = remember(lang) { stringsFor(lang) }
             val context = LocalContext.current
             val snackbarHostState = remember { SnackbarHostState() }
@@ -125,7 +127,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            KeuanganTheme(themeMode = themeMode) {
+            KeuanganTheme(
+                themeMode = themeMode,
+                customBgHex = customBgHex,
+                customAccentHex = customAccentHex
+            ) {
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     topBar = {
@@ -169,6 +175,8 @@ class MainActivity : ComponentActivity() {
                             strings = strings,
                             currentLang = lang,
                             themeMode = themeMode,
+                            customBgHex = customBgHex,
+                            customAccentHex = customAccentHex,
                             onLinkGoogle = { launchGoogleSignIn(isLinking = true) },
                             onOpenDateFilter = { showDateRangeDialog = true },
                             modifier = Modifier.padding(innerPadding)
@@ -289,6 +297,8 @@ private fun MainLoggedInContent(
     strings: AppStrings,
     currentLang: String,
     themeMode: String,
+    customBgHex: String,
+    customAccentHex: String,
     onLinkGoogle: () -> Unit,
     onOpenDateFilter: () -> Unit,
     modifier: Modifier = Modifier
@@ -343,11 +353,15 @@ private fun MainLoggedInContent(
                     currentLang = currentLang,
                     selectedMonth = "${state.startDate} s/d ${state.endDate}",
                     themeMode = themeMode,
+                    customBgHex = customBgHex,
+                    customAccentHex = customAccentHex,
                     history = state.monthlyHistory,
                     onDownloadExcel = { vm.downloadAndOpenExport(isExcel = true) },
                     onDownloadPdf = { vm.downloadAndOpenExport(isExcel = false) },
                     onThemeChange = vm::setThemeMode,
                     onLanguageChange = vm::setLang,
+                    onSaveCustomColors = vm::setCustomColors,
+                    onUpdateProfile = vm::updateProfile,
                     onLinkGoogle = onLinkGoogle,
                     onLogout = vm::logout
                 )

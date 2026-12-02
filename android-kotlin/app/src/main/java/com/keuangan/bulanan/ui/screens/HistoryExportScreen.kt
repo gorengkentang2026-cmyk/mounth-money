@@ -1,19 +1,38 @@
 package com.keuangan.bulanan.ui.screens
 
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.BuildConfig
 import com.keuangan.bulanan.data.model.MonthlyHistoryDto
 import com.keuangan.bulanan.data.model.UserDto
 import com.keuangan.bulanan.ui.theme.AppStrings
+import com.keuangan.bulanan.ui.theme.parseHexColorOrNull
 import com.keuangan.bulanan.viewmodel.formatRupiah
+import java.io.File
 
 @Composable
 fun HistoryExportScreen(
@@ -22,14 +41,42 @@ fun HistoryExportScreen(
     currentLang: String,
     selectedMonth: String,
     themeMode: String,
+    customBgHex: String,
+    customAccentHex: String,
     history: List<MonthlyHistoryDto>,
     onDownloadExcel: () -> Unit,
     onDownloadPdf: () -> Unit,
     onThemeChange: (String) -> Unit,
     onLanguageChange: (String) -> Unit,
+    onSaveCustomColors: (String, String) -> Unit,
+    onUpdateProfile: (String, Uri?) -> Unit,
     onLinkGoogle: () -> Unit,
     onLogout: () -> Unit
 ) {
+    var nameInput by remember(user?.name) { mutableStateOf(user?.name ?: "") }
+    var pickedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var bgHexInput by remember(customBgHex) { mutableStateOf(customBgHex) }
+    var accentHexInput by remember(customAccentHex) { mutableStateOf(customAccentHex) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            pickedPhotoUri = uri
+            onUpdateProfile(nameInput.ifBlank { user?.name ?: "Pengguna" }, uri)
+        }
+    }
+
+    val avatarBitmap = remember(user?.avatarUrl) {
+        val path = user?.avatarUrl.orEmpty()
+        if (path.isNotBlank() && File(path).exists()) {
+            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+        } else null
+    }
+
+    val bgPresets = listOf("#F4F4F5", "#FFFFFF", "#09090B", "#18181B", "#0B1A3B", "#EFF6FF", "#ECFDF5", "#FEFCE8")
+    val accentPresets = listOf("#18181B", "#F4F4F5", "#2563EB", "#0284C7", "#16A34A", "#D97706", "#DC2626", "#52525B")
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -52,12 +99,64 @@ fun HistoryExportScreen(
             }
         }
 
+        // Pengaturan Profil (Foto + Nama Akun)
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(strings.profileSettings, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Finansialku v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (avatarBitmap != null) {
+                                Image(
+                                    bitmap = avatarBitmap,
+                                    contentDescription = "Foto Profil",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(34.dp))
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(user?.email ?: "-", style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick = { imagePicker.launch("image/*") }) {
+                                Text(strings.changePhoto)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        label = { Text("Nama Akun") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { onUpdateProfile(nameInput, pickedPhotoUri) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(strings.saveProfile)
+                    }
+                }
+            }
+        }
+
+        // Pengaturan Tema, Warna Background & Aksen, Bahasa & Google
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(strings.appearanceAndAccount, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Finansialku v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("${user?.name ?: "-"} (${user?.email ?: "-"})", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("system" to strings.systemTheme, "light" to strings.lightTheme, "dark" to strings.darkTheme).forEach { (mode, label) ->
                             FilterChip(
@@ -79,6 +178,85 @@ fun HistoryExportScreen(
                             label = { Text("English") }
                         )
                     }
+
+                    Text(strings.customColors, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Warna Background:", style = MaterialTheme.typography.labelSmall)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(bgPresets) { hex ->
+                            val c = parseHexColorOrNull(hex) ?: Color.White
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(c)
+                                    .border(
+                                        BorderStroke(
+                                            width = if (bgHexInput.equals(hex, true)) 3.dp else 1.dp,
+                                            color = if (bgHexInput.equals(hex, true)) MaterialTheme.colorScheme.primary else Color.Gray
+                                        ),
+                                        CircleShape
+                                    )
+                                    .clickable {
+                                        bgHexInput = hex
+                                        onSaveCustomColors(hex, accentHexInput)
+                                    }
+                            )
+                        }
+                    }
+
+                    Text("Warna Tombol / Aksen:", style = MaterialTheme.typography.labelSmall)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(accentPresets) { hex ->
+                            val c = parseHexColorOrNull(hex) ?: Color.Black
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(c)
+                                    .border(
+                                        BorderStroke(
+                                            width = if (accentHexInput.equals(hex, true)) 3.dp else 1.dp,
+                                            color = if (accentHexInput.equals(hex, true)) MaterialTheme.colorScheme.onSurface else Color.Gray
+                                        ),
+                                        CircleShape
+                                    )
+                                    .clickable {
+                                        accentHexInput = hex
+                                        onSaveCustomColors(bgHexInput, hex)
+                                    }
+                            )
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = bgHexInput,
+                            onValueChange = { bgHexInput = it },
+                            label = { Text("HEX BG") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = accentHexInput,
+                            onValueChange = { accentHexInput = it },
+                            label = { Text("HEX Aksen") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onSaveCustomColors(bgHexInput, accentHexInput) }) {
+                            Text(strings.apply)
+                        }
+                        TextButton(onClick = {
+                            bgHexInput = ""
+                            accentHexInput = ""
+                            onSaveCustomColors("", "")
+                        }) {
+                            Text(strings.resetColors)
+                        }
+                    }
+
                     if (user?.googleLinked == true) {
                         Text(
                             "${strings.connectedGoogle}: ${user.email}",

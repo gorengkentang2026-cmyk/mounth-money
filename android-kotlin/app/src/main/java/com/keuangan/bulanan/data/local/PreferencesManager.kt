@@ -15,11 +15,15 @@ class PreferencesManager(private val context: Context) {
         private val KEY_USER_ID = intPreferencesKey("logged_in_user_id")
         private val KEY_THEME = stringPreferencesKey("theme_mode")
         private val KEY_LANG = stringPreferencesKey("app_lang")
+        private val KEY_CUSTOM_BG = stringPreferencesKey("custom_bg_hex")
+        private val KEY_CUSTOM_ACCENT = stringPreferencesKey("custom_accent_hex")
     }
 
     val userIdFlow: Flow<Int?> = context.dataStore.data.map { it[KEY_USER_ID] }
     val themeFlow: Flow<String> = context.dataStore.data.map { it[KEY_THEME] ?: "system" }
     val langFlow: Flow<String> = context.dataStore.data.map { it[KEY_LANG] ?: "id" }
+    val customBgFlow: Flow<String> = context.dataStore.data.map { it[KEY_CUSTOM_BG] ?: "" }
+    val customAccentFlow: Flow<String> = context.dataStore.data.map { it[KEY_CUSTOM_ACCENT] ?: "" }
 
     suspend fun saveUserId(userId: Int?) {
         context.dataStore.edit { prefs ->
@@ -33,5 +37,12 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun saveLang(lang: String) {
         context.dataStore.edit { it[KEY_LANG] = lang }
+    }
+
+    suspend fun saveCustomColors(bgHex: String, accentHex: String) {
+        context.dataStore.edit {
+            it[KEY_CUSTOM_BG] = bgHex
+            it[KEY_CUSTOM_ACCENT] = accentHex
+        }
     }
 }
