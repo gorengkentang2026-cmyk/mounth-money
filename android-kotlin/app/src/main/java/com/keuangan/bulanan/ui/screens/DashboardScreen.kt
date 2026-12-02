@@ -66,7 +66,7 @@ fun DashboardScreen(state: UiState) {
         StatCard(
             title = "Total Planning Pembelian (${summary?.plannedCount ?: 0} item)",
             value = formatRupiah(summary?.plannedTotal ?: 0.0),
-            accent = Color(0xFF7C3AED),
+            accent = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.fillMaxWidth()
         )
 

@@ -109,14 +109,12 @@ fun TransactionsScreen(
                         TypeToggleButton(
                             label = "Pengeluaran",
                             selected = type == "expense",
-                            activeColor = Color(0xFFDC2626),
                             onClick = { type = "expense" },
                             modifier = Modifier.weight(1f)
                         )
                         TypeToggleButton(
                             label = "Pemasukan",
                             selected = type == "income",
-                            activeColor = Color(0xFF16A34A),
                             onClick = { type = "income" },
                             modifier = Modifier.weight(1f)
                         )
@@ -177,21 +175,24 @@ fun TransactionsScreen(
 private fun TypeToggleButton(
     label: String,
     selected: Boolean,
-    activeColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val selectedFill = Color(0xFFBAE6FD) // Biru muda
+    val selectedBorder = Color(0xFF0284C7) // Kotak tegas biru
+    val selectedText = Color(0xFF0F172A)
+
     Surface(
         onClick = onClick,
-        modifier = modifier.height(44.dp),
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) activeColor else MaterialTheme.colorScheme.surface,
-        contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.height(46.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) selectedFill else MaterialTheme.colorScheme.surface,
+        contentColor = if (selected) selectedText else MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) activeColor else MaterialTheme.colorScheme.outline
+            width = if (selected) 2.5.dp else 1.dp,
+            color = if (selected) selectedBorder else MaterialTheme.colorScheme.outline
         ),
-        shadowElevation = if (selected) 0.dp else 3.dp
+        shadowElevation = if (selected) 0.dp else 2.dp
     ) {
         Row(
             modifier = Modifier
