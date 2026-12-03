@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v1.7 - Web App</title>
+  <title>Finansialku v2.2 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -64,7 +64,7 @@
 <div class="container">
   <div class="topbar">
     <div>
-      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v1.7</small></h2>
+      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v2.2</small></h2>
       <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
     </div>
     <div class="row">
@@ -123,11 +123,29 @@
 
   <!-- Main App -->
   <div id="appSection" class="hidden">
+    <div class="card row" style="padding:12px 16px;">
+      <img id="dashAvatarImg" src="" alt="Foto" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:1px solid var(--border);display:none;" />
+      <div id="dashAvatarFallback" style="width:46px;height:46px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;font-weight:700;">👤</div>
+      <div>
+        <div id="dashUserName" style="font-weight:700;font-size:16px;">Pengguna</div>
+        <div id="dashUserEmail" style="font-size:12px;color:var(--muted);"></div>
+      </div>
+    </div>
+    <div class="card" style="background:linear-gradient(135deg,#09090b,#27272a);color:#fff;border:none;border-radius:18px;padding:20px;">
+      <div class="row" style="justify-content:space-between;">
+        <span style="font-size:13px;color:#d4d4d8;">Saldo Keseluruhan</span>
+        <button onclick="toggleHideWebBalance()" style="background:rgba(255,255,255,.12);color:#fff;border:none;padding:4px 10px;border-radius:8px;">👁</button>
+      </div>
+      <div class="stat-value" id="statBalance" style="font-size:28px;margin-top:6px;">Rp 0</div>
+      <div style="margin-top:12px;background:rgba(255,255,255,.12);border-radius:8px;height:8px;overflow:hidden;">
+        <div id="webRatioBar" style="height:100%;width:0%;background:#22c55e;transition:width .3s;"></div>
+      </div>
+      <small id="webRatioText" style="color:#d4d4d8;display:block;margin-top:6px;">Rasio pengeluaran: 0%</small>
+    </div>
     <div class="grid">
-      <div class="card"><div class="stat-label">Saldo Keseluruhan</div><div class="stat-value" id="statBalance">Rp 0</div></div>
-      <div class="card"><div class="stat-label">Pemasukan Periode Ini</div><div class="stat-value income" id="statIncome">Rp 0</div></div>
-      <div class="card"><div class="stat-label">Pengeluaran Periode Ini</div><div class="stat-value expense" id="statExpense">Rp 0</div></div>
-      <div class="card"><div class="stat-label">Planning Pembelian</div><div class="stat-value" id="statPlan">Rp 0</div></div>
+      <div class="card"><div class="stat-label">↗ Pemasukan Periode Ini</div><div class="stat-value income" id="statIncome">Rp 0</div></div>
+      <div class="card"><div class="stat-label">↘ Pengeluaran Periode Ini</div><div class="stat-value expense" id="statExpense">Rp 0</div></div>
+      <div class="card"><div class="stat-label">🛒 Planning Pembelian</div><div class="stat-value" id="statPlan">Rp 0</div></div>
     </div>
 
     <div class="tabs">
@@ -444,9 +462,20 @@ function saveProfileWeb() {
 
 function updateAvatarUI() {
   const img = document.getElementById("profileAvatarPreview");
+  const dashImg = document.getElementById("dashAvatarImg");
+  const dashFallback = document.getElementById("dashAvatarFallback");
   document.getElementById("profileNameInput").value = currentUser?.name || "";
-  if (currentUser?.avatar) { img.src = currentUser.avatar; img.style.display = "block"; }
-  else { img.style.display = "none"; }
+  document.getElementById("dashUserName").textContent = currentUser?.name || "Pengguna";
+  document.getElementById("dashUserEmail").textContent = currentUser?.email || "";
+  if (currentUser?.avatar) {
+    img.src = currentUser.avatar; img.style.display = "block";
+    dashImg.src = currentUser.avatar; dashImg.style.display = "block";
+    dashFallback.style.display = "none";
+  } else {
+    img.style.display = "none";
+    dashImg.style.display = "none";
+    dashFallback.style.display = "flex";
+  }
 }
 
 function applyCustomWebColors() {
@@ -532,6 +561,9 @@ function delPlan(id) {
   renderAll();
 }
 
+let hideWebBal = false;
+function toggleHideWebBalance() { hideWebBal = !hideWebBal; renderAll(); }
+
 function renderAll() {
   const db = getDb();
   const start = startPicker.value, end = endPicker.value;
@@ -546,10 +578,14 @@ function renderAll() {
   const rExp = rangeTxs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
   const mPlan = monthPlans.filter(p => p.status === "planned").reduce((s, p) => s + p.price, 0);
 
-  document.getElementById("statBalance").textContent = idr(totalInc - totalExp);
-  document.getElementById("statIncome").textContent = idr(rInc);
-  document.getElementById("statExpense").textContent = idr(rExp);
-  document.getElementById("statPlan").textContent = idr(mPlan);
+  document.getElementById("statBalance").textContent = hideWebBal ? "Rp ••••••••" : idr(totalInc - totalExp);
+  document.getElementById("statIncome").textContent = hideWebBal ? "Rp ••••" : idr(rInc);
+  document.getElementById("statExpense").textContent = hideWebBal ? "Rp ••••" : idr(rExp);
+  document.getElementById("statPlan").textContent = hideWebBal ? "Rp ••••" : idr(mPlan);
+  const ratioPct = rInc > 0 ? Math.min(100, Math.round((rExp / rInc) * 100)) : 0;
+  document.getElementById("webRatioBar").style.width = ratioPct + "%";
+  document.getElementById("webRatioBar").style.background = ratioPct <= 75 ? "#22c55e" : "#ef4444";
+  document.getElementById("webRatioText").textContent = rInc > 0 ? `Rasio pengeluaran: ${ratioPct}% dari pemasukan` : "Belum ada pemasukan periode ini";
 
   document.getElementById("txBody").innerHTML = rangeTxs.map(t => `
     <tr>
