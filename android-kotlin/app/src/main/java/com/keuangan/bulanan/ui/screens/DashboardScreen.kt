@@ -221,20 +221,22 @@ fun DashboardScreen(state: UiState, strings: AppStrings) {
             )
         }
 
-        // 4. Rasio Arus Kas (Kesehatan Keuangan)
+        // 4. Rasio Arus Kas & Insight Harian
         Card(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val pct = (expenseRatio * 100).roundToInt()
+                val activeDays = state.dailyPoints.count { it.expense > 0 }.coerceAtLeast(1)
+                val avgDailyExpense = monthExpense / activeDays
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Rasio Pengeluaran",
+                        text = "Kesehatan & Insight Keuangan",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -243,7 +245,7 @@ fun DashboardScreen(state: UiState, strings: AppStrings) {
                         color = if (pct <= 75) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
                     ) {
                         Text(
-                            text = if (monthIncome <= 0) "Belum ada pemasukan" else "$pct% terpakai",
+                            text = if (monthIncome <= 0) "Belum ada pemasukan" else if (pct <= 50) "Sangat Hemat ($pct%)" else if (pct <= 75) "Aman ($pct%)" else "Waspada ($pct%)",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (pct <= 75) Color(0xFF166534) else Color(0xFF991B1B),
@@ -260,6 +262,21 @@ fun DashboardScreen(state: UiState, strings: AppStrings) {
                     color = if (pct <= 75) Color(0xFF16A34A) else Color(0xFFDC2626),
                     trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Rata-rata keluar/hari aktif:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (hideBalance) "Rp ••••" else formatRupiah(avgDailyExpense),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
 

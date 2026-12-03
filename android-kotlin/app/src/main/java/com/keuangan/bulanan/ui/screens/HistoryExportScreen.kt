@@ -61,6 +61,8 @@ fun HistoryExportScreen(
     var bgHexInput by remember(customBgHex) { mutableStateOf(customBgHex) }
     var accentHexInput by remember(customAccentHex) { mutableStateOf(customAccentHex) }
     var textHexInput by remember(customTextHex) { mutableStateOf(customTextHex) }
+    var showSaveProfileConfirm by remember { mutableStateOf(false) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -174,7 +176,7 @@ fun HistoryExportScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Button(
-                        onClick = { onUpdateProfile(nameInput, pickedPhotoUri) },
+                        onClick = { showSaveProfileConfirm = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(strings.saveProfile)
@@ -355,7 +357,7 @@ fun HistoryExportScreen(
                         }
                     }
                     Button(
-                        onClick = onLogout,
+                        onClick = { showLogoutConfirm = true },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -388,5 +390,42 @@ fun HistoryExportScreen(
                 }
             }
         }
+    }
+
+    if (showSaveProfileConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSaveProfileConfirm = false },
+            title = { Text("Simpan Perubahan Akun") },
+            text = { Text("Apakah Anda yakin ingin menyimpan perubahan profil akun ini?") },
+            confirmButton = {
+                Button(onClick = {
+                    showSaveProfileConfirm = false
+                    onUpdateProfile(nameInput, pickedPhotoUri)
+                }) { Text("Ya, Simpan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveProfileConfirm = false }) { Text(strings.cancel) }
+            }
+        )
+    }
+
+    if (showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            title = { Text("Konfirmasi Keluar") },
+            text = { Text("Apakah Anda yakin ingin log out dari akun ini?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutConfirm = false
+                        onLogout()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Ya, Keluar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) { Text(strings.cancel) }
+            }
+        )
     }
 }

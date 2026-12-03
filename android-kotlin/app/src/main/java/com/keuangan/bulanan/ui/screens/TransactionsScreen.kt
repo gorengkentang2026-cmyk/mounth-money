@@ -2,23 +2,29 @@ package com.keuangan.bulanan.ui.screens
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -38,58 +44,203 @@ fun TransactionsScreen(
     onDeleteTransaction: (Int) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var filterType by remember { mutableStateOf("all") } // "all", "income", "expense"
     val context = LocalContext.current
+
+    val filtered = remember(transactions, searchQuery, filterType) {
+        transactions.filter { tx ->
+            val matchesType = filterType == "all" || tx.type == filterType
+            val q = searchQuery.trim().lowercase()
+            val matchesSearch = q.isEmpty() ||
+                tx.title.lowercase().contains(q) ||
+                tx.category.lowercase().contains(q) ||
+                tx.txDate.contains(q)
+            matchesType && matchesSearch
+        }
+    }
+
+    val totalIn = remember(filtered) { filtered.filter { it.type == "income" }.sumOf { it.amount } }
+    val totalOut = remember(filtered) { filtered.filter { it.type == "expense" }.sumOf { it.amount } }
+    val groupedByDate = remember(filtered) { filtered.groupBy { it.txDate } }
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Tambah Transaksi")
-            }
+            ExtendedFloatingActionButton(
+                onClick = { showAddDialog = true },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text(strings.addTransaction) }
+            )
         }
     ) { padding ->
-        if (transactions.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Top Summary Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Belum ada transaksi di bulan ini")
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF16A34A).copy(alpha = 0.12f),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(strings.income, style = MaterialTheme.typography.labelSmall, color = Color(0xFF16A34A))
+                        Text(formatRupiah(totalIn), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A))
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFDC2626).copy(alpha = 0.12f),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(strings.expense, style = MaterialTheme.typography.labelSmall, color = Color(0xFFDC2626))
+                        Text(formatRupiah(totalOut), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
+                    }
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(transactions, key = { it.id }) { tx ->
-                    val isIncome = tx.type == "income"
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(tx.title, fontWeight = FontWeight.Bold)
+
+            // Search Bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text("Cari judul, kategori, tanggal...") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Filter Chips
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = filterType == "all",
+                    onClick = { filterType = "all" },
+                    label = { Text("Semua (${transactions.size})") }
+                )
+                FilterChip(
+                    selected = filterType == "income",
+                    onClick = { filterType = "income" },
+                    label = { Text(strings.income) }
+                )
+                FilterChip(
+                    selected = filterType == "expense",
+                    onClick = { filterType = "expense" },
+                    label = { Text(strings.expense) }
+                )
+            }
+
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(strings.emptyTransactions, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 80.dp)
+                ) {
+                    groupedByDate.forEach { (dateStr, dayList) ->
+                        val dayNet = dayList.sumOf { if (it.type == "income") it.amount else -it.amount }
+                        item(key = "hdr_$dateStr") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp, bottom = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    "${tx.txDate} • ${tx.category}",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = dateStr,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = (if (isIncome) "+" else "-") + formatRupiah(tx.amount),
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isIncome) Color(0xFF16A34A) else Color(0xFFDC2626)
+                                    text = (if (dayNet >= 0) "+" else "") + formatRupiah(dayNet),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (dayNet >= 0) Color(0xFF16A34A) else Color(0xFFDC2626)
                                 )
-                                IconButton(onClick = { onDeleteTransaction(tx.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Hapus")
+                            }
+                        }
+
+                        items(dayList, key = { it.id }) { tx ->
+                            val isIncome = tx.type == "income"
+                            val accent = if (isIncome) Color(0xFF16A34A) else Color(0xFFDC2626)
+                            Card(
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(accent.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isIncome) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(tx.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                        ) {
+                                            Text(
+                                                text = tx.category,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = (if (isIncome) "+" else "-") + formatRupiah(tx.amount),
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = accent
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteTransaction(tx.id) },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = "Hapus",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -228,8 +379,8 @@ private fun TypeToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val selectedFill = Color(0xFFBAE6FD) // Biru muda
-    val selectedBorder = Color(0xFF0284C7) // Kotak tegas biru
+    val selectedFill = Color(0xFFBAE6FD)
+    val selectedBorder = Color(0xFF0284C7)
     val selectedText = Color(0xFF0F172A)
 
     Surface(
