@@ -5,7 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -17,18 +16,29 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.data.model.TransactionDto
 import com.keuangan.bulanan.ui.components.ThousandSeparatorVisualTransformation
@@ -36,6 +46,7 @@ import com.keuangan.bulanan.ui.theme.AppStrings
 import com.keuangan.bulanan.viewmodel.formatRupiah
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionsScreen(
     transactions: List<TransactionDto>,
@@ -43,9 +54,9 @@ fun TransactionsScreen(
     onAddTransaction: (type: String, title: String, category: String, amount: Double, date: String) -> Unit,
     onDeleteTransaction: (Int) -> Unit
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddSheet by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var filterType by remember { mutableStateOf("all") } // "all", "income", "expense"
+    var filterType by remember { mutableStateOf("all") }
     val context = LocalContext.current
 
     val filtered = remember(transactions, searchQuery, filterType) {
@@ -67,7 +78,7 @@ fun TransactionsScreen(
     Scaffold(
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showAddDialog = true },
+                onClick = { showAddSheet = true },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text(strings.addTransaction) }
             )
@@ -80,7 +91,6 @@ fun TransactionsScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top Summary Strip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -107,7 +117,6 @@ fun TransactionsScreen(
                 }
             }
 
-            // Search Bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -118,7 +127,6 @@ fun TransactionsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Filter Chips
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = filterType == "all",
@@ -222,14 +230,12 @@ fun TransactionsScreen(
                                         }
                                     }
 
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = (if (isIncome) "+" else "-") + formatRupiah(tx.amount),
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = accent
-                                        )
-                                    }
+                                    Text(
+                                        text = (if (isIncome) "+" else "-") + formatRupiah(tx.amount),
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = accent
+                                    )
                                     IconButton(
                                         onClick = { onDeleteTransaction(tx.id) },
                                         modifier = Modifier.size(32.dp)
@@ -250,16 +256,17 @@ fun TransactionsScreen(
         }
     }
 
-    if (showAddDialog) {
-        val presetCategories = listOf(
-            "Keperluan Rumah Tangga",
-            "Tagihan Rutin",
-            "Transportasi",
-            "Hiburan",
-            "Keagamaan",
-            "Sekolah",
-            "Gaji / Penghasilan",
-            "Lainnya"
+    if (showAddSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val presetCategories: List<Pair<String, ImageVector>> = listOf(
+            "Keperluan Rumah Tangga" to Icons.Default.Home,
+            "Tagihan Rutin" to Icons.Default.Receipt,
+            "Transportasi" to Icons.Default.DirectionsCar,
+            "Hiburan" to Icons.Default.Movie,
+            "Keagamaan" to Icons.Default.Favorite,
+            "Sekolah" to Icons.Default.School,
+            "Gaji / Penghasilan" to Icons.Default.Work,
+            "Lainnya" to Icons.Default.Edit
         )
         var type by remember { mutableStateOf("expense") }
         var title by remember { mutableStateOf("") }
@@ -268,107 +275,200 @@ fun TransactionsScreen(
         var amountDigits by remember { mutableStateOf("") }
         var txDate by remember { mutableStateOf(LocalDate.now().toString()) }
 
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text(strings.addTransaction) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+        ModalBottomSheet(
+            onDismissRequest = { showAddSheet = false },
+            sheetState = sheetState
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TypeToggleButton(
-                            label = strings.expense,
-                            selected = type == "expense",
-                            onClick = { type = "expense" },
-                            modifier = Modifier.weight(1f)
-                        )
-                        TypeToggleButton(
-                            label = strings.income,
-                            selected = type == "income",
-                            onClick = { type = "income" },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("Judul") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        text = strings.addTransaction,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
-                    Text("Kategori:", style = MaterialTheme.typography.labelMedium)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(presetCategories) { cat ->
-                            FilterChip(
-                                selected = selectedPreset == cat,
-                                onClick = { selectedPreset = cat },
-                                label = { Text(cat) }
-                            )
-                        }
-                    }
-                    if (selectedPreset == "Lainnya") {
-                        OutlinedTextField(
-                            value = customCategory,
-                            onValueChange = { customCategory = it },
-                            label = { Text("Keterangan / Kategori Lainnya") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    OutlinedTextField(
-                        value = amountDigits,
-                        onValueChange = { input ->
-                            val clean = input.filter(Char::isDigit).take(13)
-                            amountDigits = clean.trimStart('0').ifEmpty { if (clean.isNotEmpty()) "0" else "" }
-                        },
-                        label = { Text("Nominal (Rp)") },
-                        prefix = { Text("Rp ") },
-                        visualTransformation = ThousandSeparatorVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            val d = runCatching { LocalDate.parse(txDate) }.getOrElse { LocalDate.now() }
-                            DatePickerDialog(
-                                context,
-                                { _, y, m, day -> txDate = LocalDate.of(y, m + 1, day).toString() },
-                                d.year,
-                                d.monthValue - 1,
-                                d.dayOfMonth
-                            ).show()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(txDate)
+                    IconButton(onClick = { showAddSheet = false }) {
+                        Icon(Icons.Default.Close, contentDescription = strings.cancel)
                     }
                 }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val amount = amountDigits.toDoubleOrNull() ?: 0.0
-                    val finalCategory = if (selectedPreset == "Lainnya") {
-                        customCategory.ifBlank { "Lainnya" }
-                    } else {
-                        selectedPreset
+
+                // Pilihan Pengeluaran / Pemasukan (Kotak Biru Muda saat aktif)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TypeToggleButton(
+                        label = strings.expense,
+                        selected = type == "expense",
+                        onClick = { type = "expense" },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TypeToggleButton(
+                        label = strings.income,
+                        selected = type == "income",
+                        onClick = { type = "income" },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Nominal Besar + Tombol Cepat Nominal
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = amountDigits,
+                            onValueChange = { input ->
+                                val clean = input.filter(Char::isDigit).take(13)
+                                amountDigits = clean.trimStart('0').ifEmpty { if (clean.isNotEmpty()) "0" else "" }
+                            },
+                            label = { Text("Nominal (Rp)") },
+                            prefix = { Text("Rp ", fontWeight = FontWeight.Bold) },
+                            visualTransformation = ThousandSeparatorVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(25_000L to "+25rb", 50_000L to "+50rb", 100_000L to "+100rb", 500_000L to "+500rb").forEach { (addVal, label) ->
+                                OutlinedButton(
+                                    onClick = {
+                                        val cur = amountDigits.toLongOrNull() ?: 0L
+                                        amountDigits = (cur + addVal).toString()
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier.weight(1f).height(34.dp)
+                                ) {
+                                    Text(label, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
                     }
-                    if (title.isNotBlank() && amount > 0) {
-                        onAddTransaction(type, title, finalCategory, amount, txDate)
-                        showAddDialog = false
+                }
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Judul Transaksi") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Grid Kategori 2 Kolom (Tanpa Geser Samping)
+                Text(
+                    text = "Pilih Kategori",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    presetCategories.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            pair.forEach { (catName, icon) ->
+                                val isSel = selectedPreset == catName
+                                Surface(
+                                    onClick = { selectedPreset = catName },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSel) Color(0xFFBAE6FD) else MaterialTheme.colorScheme.surface,
+                                    contentColor = if (isSel) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface,
+                                    border = BorderStroke(
+                                        width = if (isSel) 2.dp else 1.dp,
+                                        color = if (isSel) Color(0xFF0284C7) else MaterialTheme.colorScheme.outline
+                                    ),
+                                    modifier = Modifier.weight(1f).height(46.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            text = catName,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                }) { Text(strings.save) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text(strings.cancel) }
+                }
+
+                if (selectedPreset == "Lainnya") {
+                    OutlinedTextField(
+                        value = customCategory,
+                        onValueChange = { customCategory = it },
+                        label = { Text("Keterangan / Kategori Lainnya") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val d = runCatching { LocalDate.parse(txDate) }.getOrElse { LocalDate.now() }
+                        DatePickerDialog(
+                            context,
+                            { _, y, m, day -> txDate = LocalDate.of(y, m + 1, day).toString() },
+                            d.year,
+                            d.monthValue - 1,
+                            d.dayOfMonth
+                        ).show()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Tanggal: $txDate")
+                }
+
+                Button(
+                    onClick = {
+                        val amount = amountDigits.toDoubleOrNull() ?: 0.0
+                        val finalCategory = if (selectedPreset == "Lainnya") {
+                            customCategory.ifBlank { "Lainnya" }
+                        } else {
+                            selectedPreset
+                        }
+                        if (title.isNotBlank() && amount > 0) {
+                            onAddTransaction(type, title, finalCategory, amount, txDate)
+                            showAddSheet = false
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text(strings.save, fontWeight = FontWeight.Bold)
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
-        )
+        }
     }
 }
 
@@ -386,7 +486,7 @@ private fun TypeToggleButton(
     Surface(
         onClick = onClick,
         modifier = modifier.height(46.dp),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (selected) selectedFill else MaterialTheme.colorScheme.surface,
         contentColor = if (selected) selectedText else MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(

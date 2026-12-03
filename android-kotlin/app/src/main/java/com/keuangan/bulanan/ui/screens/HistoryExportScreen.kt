@@ -44,6 +44,7 @@ fun HistoryExportScreen(
     customBgHex: String,
     customAccentHex: String,
     customTextHex: String,
+    lastDailyBackupDate: String,
     history: List<MonthlyHistoryDto>,
     onDownloadExcel: () -> Unit,
     onDownloadPdf: () -> Unit,
@@ -128,6 +129,11 @@ fun HistoryExportScreen(
                             Text("Pulihkan Backup")
                         }
                     }
+                    Text(
+                        text = "Auto-Backup Harian: Aktif (Download/Finansialku/Harian)${if (lastDailyBackupDate.isNotBlank()) " • Terakhir: $lastDailyBackupDate" else ""}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF16A34A)
+                    )
                 }
             }
         }

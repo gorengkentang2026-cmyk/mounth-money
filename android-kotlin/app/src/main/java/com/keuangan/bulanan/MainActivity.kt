@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
             val customBgHex by vm.customBgHex.collectAsState()
             val customAccentHex by vm.customAccentHex.collectAsState()
             val customTextHex by vm.customTextHex.collectAsState()
+            val lastDailyBackupDate by vm.lastDailyBackupDate.collectAsState()
             val strings = remember(lang) { stringsFor(lang) }
             val context = LocalContext.current
             val snackbarHostState = remember { SnackbarHostState() }
@@ -180,6 +181,7 @@ class MainActivity : ComponentActivity() {
                             customBgHex = customBgHex,
                             customAccentHex = customAccentHex,
                             customTextHex = customTextHex,
+                            lastDailyBackupDate = lastDailyBackupDate,
                             onLinkGoogle = { launchGoogleSignIn(isLinking = true) },
                             onOpenDateFilter = { showDateRangeDialog = true },
                             modifier = Modifier.padding(innerPadding)
@@ -303,6 +305,7 @@ private fun MainLoggedInContent(
     customBgHex: String,
     customAccentHex: String,
     customTextHex: String,
+    lastDailyBackupDate: String,
     onLinkGoogle: () -> Unit,
     onOpenDateFilter: () -> Unit,
     modifier: Modifier = Modifier
@@ -360,6 +363,7 @@ private fun MainLoggedInContent(
                     customBgHex = customBgHex,
                     customAccentHex = customAccentHex,
                     customTextHex = customTextHex,
+                    lastDailyBackupDate = lastDailyBackupDate,
                     history = state.monthlyHistory,
                     onDownloadExcel = { vm.downloadAndOpenExport(isExcel = true) },
                     onDownloadPdf = { vm.downloadAndOpenExport(isExcel = false) },

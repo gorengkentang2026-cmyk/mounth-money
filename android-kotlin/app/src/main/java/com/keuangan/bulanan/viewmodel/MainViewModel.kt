@@ -54,6 +54,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val customTextHex: StateFlow<String> = prefs.customTextFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, ""
     )
+    val lastDailyBackupDate: StateFlow<String> = prefs.lastDailyBackupFlow.stateIn(
+        viewModelScope, SharingStarted.Eagerly, ""
+    )
     private val userIdFlow: StateFlow<Int?> = prefs.userIdFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, null
     )
@@ -280,16 +283,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         monthlyHistory = hist
                     )
                 }
+                checkDailyAutoBackupOnLoad()
             }
         }
     }
 
     private fun triggerAutoBackup() {
         val user = _uiState.value.user ?: return
+        val today = LocalDate.now().toString()
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 val json = repo.exportUserBackupJson(user.id)
                 AutoBackupHelper.saveAutoBackup(getApplication(), user.email, json)
+                if (lastDailyBackupDate.value != today) {
+                    AutoBackupHelper.saveDailyBackup(getApplication(), user.email, today, json)
+                    prefs.saveLastDailyBackupDate(today)
+                }
+            }
+        }
+    }
+
+    private fun checkDailyAutoBackupOnLoad() {
+        val user = _uiState.value.user ?: return
+        val today = LocalDate.now().toString()
+        if (lastDailyBackupDate.value == today) return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val json = repo.exportUserBackupJson(user.id)
+                AutoBackupHelper.saveDailyBackup(getApplication(), user.email, today, json)
+                prefs.saveLastDailyBackupDate(today)
             }
         }
     }
