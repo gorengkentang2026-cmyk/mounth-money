@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v2.6 - Web App</title>
+  <title>Finansialku v2.7 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -64,7 +64,7 @@
 <div class="container">
   <div class="topbar">
     <div>
-      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v2.6</small></h2>
+      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v2.7</small></h2>
       <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
     </div>
     <div class="row">
@@ -219,19 +219,29 @@
     </div>
 
     <div id="tab-history" class="card hidden">
-      <div class="card" style="margin-bottom:14px;">
-        <h3 style="margin-top:0">Pengaturan Akun & Warna</h3>
-        <div class="row" style="margin-bottom:10px;">
+      <details class="card" style="margin-bottom:10px;">
+        <summary style="cursor:pointer;font-weight:700;">👤 Pengaturan Akun &amp; Profil (Klik Buka/Tutup)</summary>
+        <div class="row" style="margin-top:10px;">
           <img id="profileAvatarPreview" src="" alt="Foto" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:1px solid var(--border);display:none;" />
           <input type="file" id="profilePhotoInput" accept="image/*" onchange="handlePhotoUpload(this)" />
           <input id="profileNameInput" placeholder="Nama Akun" />
           <button class="primary" onclick="saveProfileWeb()">Simpan Profil</button>
         </div>
-        <div class="row">
+      </details>
+      <details class="card" style="margin-bottom:10px;">
+        <summary style="cursor:pointer;font-weight:700;">🎨 Pengaturan Tampilan &amp; Warna (Klik Buka/Tutup)</summary>
+        <div class="row" style="margin-top:10px;">
           <label>Background: <input type="color" id="bgColorPicker" value="#f4f4f5" onchange="applyCustomWebColors()" /></label>
           <label>Aksen/Tombol: <input type="color" id="accentColorPicker" value="#18181b" onchange="applyCustomWebColors()" /></label>
           <label>Warna Font: <input type="color" id="textColorPicker" value="#09090b" onchange="applyCustomWebColors()" /></label>
           <button onclick="resetWebColors()">Reset Warna</button>
+        </div>
+      </details>
+      <div class="card row" style="justify-content:space-between;margin-bottom:12px;">
+        <b>🌐 Pilihan Bahasa</b>
+        <div class="row">
+          <button onclick="setLang('id')">Indonesia</button>
+          <button onclick="setLang('en')">English</button>
         </div>
       </div>
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
