@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v2.2 - Web App</title>
+  <title>Finansialku v2.6 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -64,7 +64,7 @@
 <div class="container">
   <div class="topbar">
     <div>
-      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v2.2</small></h2>
+      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v2.6</small></h2>
       <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
     </div>
     <div class="row">
@@ -173,22 +173,30 @@
         <button type="button" id="btnExpense" class="type-btn active" onclick="setTxType('expense')">✓ Pengeluaran</button>
         <button type="button" id="btnIncome" class="type-btn" onclick="setTxType('income')">Pemasukan</button>
       </div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:10px;max-width:480px;" id="webCatGrid">
+        <button type="button" class="type-btn active" onclick="pickWebCat('Keperluan Rumah Tangga', this)">🏠 Rumah Tangga</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Tagihan Rutin', this)">🧾 Tagihan Rutin</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Transportasi', this)">🚗 Transportasi</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Hiburan', this)">🎬 Hiburan</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Keagamaan', this)">🕌 Keagamaan</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Sekolah', this)">🎓 Sekolah</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Gaji / Penghasilan', this)">💼 Gaji / Usaha</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Lainnya', this)">✏️ Lainnya</button>
+      </div>
       <div class="row" style="margin-bottom:12px;">
         <input id="txTitle" placeholder="Judul (mis. Gaji / Makan)" />
-        <select id="txCategorySelect" onchange="toggleCustomCat()">
-          <option value="Keperluan Rumah Tangga">Keperluan Rumah Tangga</option>
-          <option value="Tagihan Rutin">Tagihan Rutin</option>
-          <option value="Transportasi">Transportasi</option>
-          <option value="Hiburan">Hiburan</option>
-          <option value="Keagamaan">Keagamaan</option>
-          <option value="Sekolah">Sekolah</option>
-          <option value="Gaji / Penghasilan">Gaji / Penghasilan</option>
-          <option value="Lainnya">Lainnya (Isi Sendiri)</option>
-        </select>
         <input id="txCategoryCustom" placeholder="Isi kategori/keterangan sendiri" class="hidden" />
         <input id="txAmount" placeholder="Nominal (Rp)" oninput="formatInputDots(this)" inputmode="numeric" />
         <input id="txDate" type="date" />
         <button class="primary" onclick="addTransaction()">Simpan</button>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="txSearch" placeholder="🔍 Cari judul / kategori..." oninput="renderAll()" style="flex:1;min-width:180px;" />
+        <select id="txFilterType" onchange="renderAll()">
+          <option value="all">Semua Tipe</option>
+          <option value="income">Pemasukan</option>
+          <option value="expense">Pengeluaran</option>
+        </select>
       </div>
       <table>
         <thead><tr><th>Tanggal</th><th>Tipe</th><th>Judul</th><th>Kategori</th><th>Nominal</th><th>Aksi</th></tr></thead>
@@ -390,6 +398,7 @@ function loginGoogleQuick() {
 }
 
 function logout() {
+  if (!confirm("Apakah Anda yakin ingin log out dari akun ini?")) return;
   const db = getDb();
   db.sessionEmail = null;
   saveDb(db);
@@ -425,9 +434,12 @@ function setTxType(type) {
   document.getElementById("btnIncome").textContent = (type === "income" ? "✓ " : "") + "Pemasukan";
 }
 
-function toggleCustomCat() {
-  const sel = document.getElementById("txCategorySelect").value;
-  document.getElementById("txCategoryCustom").classList.toggle("hidden", sel !== "Lainnya");
+let selectedWebCat = "Keperluan Rumah Tangga";
+function pickWebCat(cat, btn) {
+  selectedWebCat = cat;
+  document.querySelectorAll("#webCatGrid button").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("txCategoryCustom").classList.toggle("hidden", cat !== "Lainnya");
 }
 
 function setChartMode(mode) {
@@ -455,6 +467,7 @@ function handlePhotoUpload(input) {
 function saveProfileWeb() {
   const newName = document.getElementById("profileNameInput").value.trim();
   if (!newName) return;
+  if (!confirm("Apakah Anda yakin ingin menyimpan perubahan profil akun ini?")) return;
   const db = getDb();
   const u = db.users.find(x => x.email === currentUser.email);
   if (u) { u.name = newName; saveDb(db); currentUser = u; startSession(u); }
@@ -505,8 +518,7 @@ function resetWebColors() {
 
 function addTransaction() {
   const title = document.getElementById("txTitle").value.trim();
-  const selCat = document.getElementById("txCategorySelect").value;
-  const category = selCat === "Lainnya" ? (document.getElementById("txCategoryCustom").value.trim() || "Lainnya") : selCat;
+  const category = selectedWebCat === "Lainnya" ? (document.getElementById("txCategoryCustom").value.trim() || "Lainnya") : selectedWebCat;
   const amount = parseDots(document.getElementById("txAmount").value);
   const txDate = document.getElementById("txDate").value;
   if (!title || amount <= 0 || !txDate) return;
@@ -521,6 +533,42 @@ function addTransaction() {
 function delTx(id) {
   const db = getDb();
   db.transactions = db.transactions.filter(t => !(t.id === id && t.email === currentUser.email));
+  saveDb(db);
+  renderAll();
+}
+
+function editTxWeb(id) {
+  const db = getDb();
+  const t = db.transactions.find(x => x.id === id && x.email === currentUser.email);
+  if (!t) return;
+  const newTitle = prompt("Edit Judul:", t.title);
+  if (newTitle === null) return;
+  const newCat = prompt("Edit Kategori:", t.category);
+  if (newCat === null) return;
+  const newAmtStr = prompt("Edit Nominal (angka):", String(t.amount));
+  if (newAmtStr === null) return;
+  const newDate = prompt("Edit Tanggal (YYYY-MM-DD):", t.txDate);
+  if (newDate === null) return;
+  t.title = newTitle.trim() || t.title;
+  t.category = newCat.trim() || t.category;
+  const amt = Number(newAmtStr.replace(/\D/g, ""));
+  if (amt > 0) t.amount = amt;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) t.txDate = newDate.trim();
+  saveDb(db);
+  renderAll();
+}
+
+function editPlanWeb(id) {
+  const db = getDb();
+  const p = db.plans.find(x => x.id === id && x.email === currentUser.email);
+  if (!p) return;
+  const newName = prompt("Edit Nama Barang:", p.itemName);
+  if (newName === null) return;
+  const newPriceStr = prompt("Edit Estimasi Harga (angka):", String(p.price));
+  if (newPriceStr === null) return;
+  p.itemName = newName.trim() || p.itemName;
+  const pr = Number(newPriceStr.replace(/\D/g, ""));
+  if (pr > 0) p.price = pr;
   saveDb(db);
   renderAll();
 }
@@ -587,18 +635,22 @@ function renderAll() {
   document.getElementById("webRatioBar").style.background = ratioPct <= 75 ? "#22c55e" : "#ef4444";
   document.getElementById("webRatioText").textContent = rInc > 0 ? `Rasio pengeluaran: ${ratioPct}% dari pemasukan` : "Belum ada pemasukan periode ini";
 
-  document.getElementById("txBody").innerHTML = rangeTxs.map(t => `
+  const q = (document.getElementById("txSearch")?.value || "").trim().toLowerCase();
+  const ft = document.getElementById("txFilterType")?.value || "all";
+  const shownTxs = rangeTxs.filter(t => (ft === "all" || t.type === ft) && (!q || t.title.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)));
+  document.getElementById("txBody").innerHTML = shownTxs.map(t => `
     <tr>
       <td>${t.txDate}</td>
       <td class="${t.type}">${t.type === "income" ? "Pemasukan" : "Pengeluaran"}</td>
       <td>${t.title}</td><td>${t.category}</td><td>${idr(t.amount)}</td>
-      <td><button class="danger" onclick="delTx(${t.id})">Hapus</button></td>
+      <td><button onclick="editTxWeb(${t.id})">Edit</button> <button class="danger" onclick="delTx(${t.id})">Hapus</button></td>
     </tr>`).join("");
 
   document.getElementById("planBody").innerHTML = monthPlans.map(p => `
     <tr>
-      <td>${p.itemName}</td><td>${idr(p.price)}</td><td>${p.priority}</td><td>${p.status}</td>
-      <td>${p.status === "planned" ? `<button class="primary" onclick="buyPlan(${p.id})">Beli</button> ` : ""}<button class="danger" onclick="delPlan(${p.id})">Hapus</button></td>
+      <td>${p.itemName}</td><td>${idr(p.price)}</td><td>${p.priority}</td>
+      <td>${p.status === "purchased" ? '<span style="color:var(--income);font-weight:700;">Sudah Dibeli</span>' : '<span style="color:#d97706;font-weight:700;">Menunggu</span>'}</td>
+      <td>${p.status === "planned" ? `<button class="primary" onclick="buyPlan(${p.id})">Sudah Dibeli</button> ` : ""}<button onclick="editPlanWeb(${p.id})">Edit</button> <button class="danger" onclick="delPlan(${p.id})">Hapus</button></td>
     </tr>`).join("");
 
   const byMonth = {};
@@ -740,6 +792,13 @@ function exportPdfSlip() {
   doc.text(`PENERIMAAN BERSIH: ${idr(rInc - rExp)}`, 12, y);
   doc.save(`slip_finansialku_${start}_sd_${end}.pdf`);
 }
+
+window.addEventListener("beforeunload", function (e) {
+  if (currentUser) {
+    e.preventDefault();
+    e.returnValue = "Apakah Anda yakin ingin meninggalkan aplikasi Finansialku?";
+  }
+});
 
 (function boot() {
   const db = getDb();

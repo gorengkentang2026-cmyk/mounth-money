@@ -379,18 +379,39 @@ class LocalRepository(context: Context) {
         )
     }
 
-    fun updatePlan(userId: Int, planId: Int, itemName: String, price: Double, priority: String) {
+    fun updatePlan(userId: Int, planId: Int, itemName: String, price: Double, priority: String, status: String = "planned") {
+        val db = dbHelper.writableDatabase
+        var oldStatus = "planned"
+        db.rawQuery(
+            "SELECT status FROM purchase_plans WHERE id = ? AND user_id = ?",
+            arrayOf(planId.toString(), userId.toString())
+        ).use { c ->
+            if (c.moveToFirst()) oldStatus = c.getString(0)
+        }
+
         val cv = ContentValues().apply {
             put("item_name", itemName.trim())
             put("estimated_price", price)
             put("priority", priority)
+            put("status", status)
         }
-        dbHelper.writableDatabase.update(
+        db.update(
             "purchase_plans",
             cv,
             "id = ? AND user_id = ?",
             arrayOf(planId.toString(), userId.toString())
         )
+
+        if (status == "purchased" && oldStatus != "purchased") {
+            addTransaction(
+                userId = userId,
+                type = "expense",
+                title = "Beli: ${itemName.trim()}",
+                category = "Planning Pembelian",
+                amount = price,
+                date = LocalDate.now().toString()
+            )
+        }
     }
 
     fun getDailyAnalyticsByRange(

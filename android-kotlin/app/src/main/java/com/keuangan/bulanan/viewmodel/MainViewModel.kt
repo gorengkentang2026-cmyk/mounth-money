@@ -379,11 +379,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updatePlan(planId: Int, itemName: String, price: Double, priority: String) {
+    fun updatePlan(planId: Int, itemName: String, price: Double, priority: String, status: String = "planned") {
         val uid = _uiState.value.user?.id ?: return
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repo.updatePlan(uid, planId, itemName, price, priority) }
-            _uiState.update { it.copy(message = "Planning diperbarui") }
+            withContext(Dispatchers.IO) { repo.updatePlan(uid, planId, itemName, price, priority, status) }
+            _uiState.update {
+                it.copy(
+                    message = if (status == "purchased") "Sudah dibeli & otomatis masuk pengeluaran" else "Planning diperbarui"
+                )
+            }
             triggerAutoBackup()
             refreshDashboard()
         }

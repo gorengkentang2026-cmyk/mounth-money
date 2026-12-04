@@ -14,7 +14,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,8 +66,10 @@ fun HistoryExportScreen(
     var bgHexInput by remember(customBgHex) { mutableStateOf(customBgHex) }
     var accentHexInput by remember(customAccentHex) { mutableStateOf(customAccentHex) }
     var textHexInput by remember(customTextHex) { mutableStateOf(customTextHex) }
+    var showEditProfileDialog by remember { mutableStateOf(false) }
     var showSaveProfileConfirm by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showAdvancedColors by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -103,57 +109,22 @@ fun HistoryExportScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 1. Akun & Profil Ringkas
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${strings.exportReport} ($selectedMonth)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = onDownloadExcel, modifier = Modifier.weight(1f)) {
-                            Text(strings.downloadExcel)
-                        }
-                        OutlinedButton(onClick = onDownloadPdf, modifier = Modifier.weight(1f)) {
-                            Text(strings.downloadPdf)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = { backupLauncher.launch("finansialku_backup_${user?.email ?: "data"}.json") },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Backup Drive / HP")
-                        }
-                        OutlinedButton(
-                            onClick = { restoreLauncher.launch(arrayOf("application/json")) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Pulihkan Backup")
-                        }
-                    }
-                    Text(
-                        text = "Auto-Backup Harian: Aktif (Download/Finansialku/Harian)${if (lastDailyBackupDate.isNotBlank()) " • Terakhir: $lastDailyBackupDate" else ""}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF16A34A)
-                    )
-                }
-            }
-        }
-
-        // Pengaturan Profil (Foto + Nama Akun)
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(strings.profileSettings, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Finansialku v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(64.dp)
+                                .size(54.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                                .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                .clickable { imagePicker.launch("image/*") },
                             contentAlignment = Alignment.Center
                         ) {
                             if (avatarBitmap != null) {
@@ -164,39 +135,61 @@ fun HistoryExportScreen(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(34.dp))
+                                Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(30.dp))
                             }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(user?.email ?: "-", style = MaterialTheme.typography.bodySmall)
-                            OutlinedButton(onClick = { imagePicker.launch("image/*") }) {
-                                Text(strings.changePhoto)
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = user?.name ?: "Pengguna",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = user?.email ?: "-",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "Finansialku v${BuildConfig.VERSION_NAME}" +
+                                    if (user?.googleLinked == true) " • Google ✓" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (user?.googleLinked == true) Color(0xFF16A34A) else MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        IconButton(onClick = { showEditProfileDialog = true }) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit Profil")
                         }
                     }
-                    OutlinedTextField(
-                        value = nameInput,
-                        onValueChange = { nameInput = it },
-                        label = { Text("Nama Akun") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Button(
-                        onClick = { showSaveProfileConfirm = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(strings.saveProfile)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { imagePicker.launch("image/*") },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(strings.changePhoto, style = MaterialTheme.typography.labelMedium) }
+
+                        if (user?.googleLinked != true) {
+                            OutlinedButton(
+                                onClick = onLinkGoogle,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Tautkan Google", style = MaterialTheme.typography.labelMedium) }
+                        }
+
+                        Button(
+                            onClick = { showLogoutConfirm = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Log Out", style = MaterialTheme.typography.labelMedium) }
                     }
                 }
             }
         }
 
-        // Pengaturan Tema, Warna Background & Aksen, Bahasa & Google
+        // 2. Tampilan Ringkas (Tema, Bahasa & Kustomisasi Warna Terlipat)
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(strings.appearanceAndAccount, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(strings.appearanceAndAccount, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("system" to strings.systemTheme, "light" to strings.lightTheme, "dark" to strings.darkTheme).forEach { (mode, label) ->
                             FilterChip(
                                 selected = themeMode == mode,
@@ -204,22 +197,18 @@ fun HistoryExportScreen(
                                 label = { Text(label) }
                             )
                         }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = currentLang == "id",
                             onClick = { onLanguageChange("id") },
-                            label = { Text("Indonesia") }
+                            label = { Text("ID") }
                         )
                         FilterChip(
                             selected = currentLang == "en",
                             onClick = { onLanguageChange("en") },
-                            label = { Text("English") }
+                            label = { Text("EN") }
                         )
                     }
 
-                    Text(strings.customColors, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Text("Tema Cepat:", style = MaterialTheme.typography.labelSmall)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val quickThemes = listOf(
                             Triple("Monokrom", "#F4F4F5", "#18181B" to "#09090B"),
@@ -242,133 +231,100 @@ fun HistoryExportScreen(
                         }
                     }
 
-                    Text("Warna Background:", style = MaterialTheme.typography.labelSmall)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(bgPresets) { hex ->
-                            val c = parseHexColorOrNull(hex) ?: Color.White
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(c)
-                                    .border(
-                                        BorderStroke(
-                                            width = if (bgHexInput.equals(hex, true)) 3.dp else 1.dp,
-                                            color = if (bgHexInput.equals(hex, true)) MaterialTheme.colorScheme.primary else Color.Gray
-                                        ),
-                                        CircleShape
-                                    )
-                                    .clickable {
-                                        bgHexInput = hex
-                                        onSaveCustomColors(hex, accentHexInput, textHexInput)
-                                    }
-                            )
-                        }
-                    }
-
-                    Text("Warna Tombol / Aksen:", style = MaterialTheme.typography.labelSmall)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(accentPresets) { hex ->
-                            val c = parseHexColorOrNull(hex) ?: Color.Black
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(c)
-                                    .border(
-                                        BorderStroke(
-                                            width = if (accentHexInput.equals(hex, true)) 3.dp else 1.dp,
-                                            color = if (accentHexInput.equals(hex, true)) MaterialTheme.colorScheme.onSurface else Color.Gray
-                                        ),
-                                        CircleShape
-                                    )
-                                    .clickable {
-                                        accentHexInput = hex
-                                        onSaveCustomColors(bgHexInput, hex, textHexInput)
-                                    }
-                            )
-                        }
-                    }
-
-                    Text("Warna Font / Teks:", style = MaterialTheme.typography.labelSmall)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(textPresets) { hex ->
-                            val c = parseHexColorOrNull(hex) ?: Color.Black
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(c)
-                                    .border(
-                                        BorderStroke(
-                                            width = if (textHexInput.equals(hex, true)) 3.dp else 1.dp,
-                                            color = if (textHexInput.equals(hex, true)) MaterialTheme.colorScheme.primary else Color.Gray
-                                        ),
-                                        CircleShape
-                                    )
-                                    .clickable {
-                                        textHexInput = hex
-                                        onSaveCustomColors(bgHexInput, accentHexInput, hex)
-                                    }
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = bgHexInput,
-                            onValueChange = { bgHexInput = it },
-                            label = { Text("HEX BG") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = accentHexInput,
-                            onValueChange = { accentHexInput = it },
-                            label = { Text("HEX Aksen") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = textHexInput,
-                            onValueChange = { textHexInput = it },
-                            label = { Text("HEX Font") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onSaveCustomColors(bgHexInput, accentHexInput, textHexInput) }) {
-                            Text(strings.apply)
-                        }
-                        TextButton(onClick = {
-                            bgHexInput = ""
-                            accentHexInput = ""
-                            textHexInput = ""
-                            onSaveCustomColors("", "", "")
-                        }) {
-                            Text(strings.resetColors)
-                        }
-                    }
-
-                    if (user?.googleLinked == true) {
-                        Text(
-                            "${strings.connectedGoogle}: ${user.email}",
-                            color = Color(0xFF16A34A),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    } else {
-                        OutlinedButton(onClick = onLinkGoogle, modifier = Modifier.fillMaxWidth()) {
-                            Text(strings.linkGoogle)
-                        }
-                    }
-                    Button(
-                        onClick = { showLogoutConfirm = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showAdvancedColors = !showAdvancedColors }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(strings.logoutBtn)
+                        Text(strings.customColors, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            if (showAdvancedColors) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = null
+                        )
                     }
+
+                    if (showAdvancedColors) {
+                        Text("Warna Background:", style = MaterialTheme.typography.labelSmall)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(bgPresets) { hex ->
+                                ColorDot(hex, bgHexInput.equals(hex, true)) {
+                                    bgHexInput = hex
+                                    onSaveCustomColors(hex, accentHexInput, textHexInput)
+                                }
+                            }
+                        }
+                        Text("Warna Tombol / Aksen:", style = MaterialTheme.typography.labelSmall)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(accentPresets) { hex ->
+                                ColorDot(hex, accentHexInput.equals(hex, true)) {
+                                    accentHexInput = hex
+                                    onSaveCustomColors(bgHexInput, hex, textHexInput)
+                                }
+                            }
+                        }
+                        Text("Warna Font / Teks:", style = MaterialTheme.typography.labelSmall)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(textPresets) { hex ->
+                                ColorDot(hex, textHexInput.equals(hex, true)) {
+                                    textHexInput = hex
+                                    onSaveCustomColors(bgHexInput, accentHexInput, hex)
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(value = bgHexInput, onValueChange = { bgHexInput = it }, label = { Text("BG") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = accentHexInput, onValueChange = { accentHexInput = it }, label = { Text("Aksen") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = textHexInput, onValueChange = { textHexInput = it }, label = { Text("Font") }, singleLine = true, modifier = Modifier.weight(1f))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { onSaveCustomColors(bgHexInput, accentHexInput, textHexInput) }) {
+                                Text(strings.apply)
+                            }
+                            TextButton(onClick = {
+                                bgHexInput = ""
+                                accentHexInput = ""
+                                textHexInput = ""
+                                onSaveCustomColors("", "", "")
+                            }) {
+                                Text(strings.resetColors)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Export & Backup
+        item {
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${strings.exportReport} ($selectedMonth)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onDownloadExcel, modifier = Modifier.weight(1f)) {
+                            Text(strings.downloadExcel)
+                        }
+                        OutlinedButton(onClick = onDownloadPdf, modifier = Modifier.weight(1f)) {
+                            Text(strings.downloadPdf)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { backupLauncher.launch("finansialku_backup_${user?.email ?: "data"}.json") },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Backup Drive / HP") }
+                        OutlinedButton(
+                            onClick = { restoreLauncher.launch(arrayOf("application/json")) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Pulihkan Backup") }
+                    }
+                    Text(
+                        text = "Auto-Backup Harian: Aktif${if (lastDailyBackupDate.isNotBlank()) " ($lastDailyBackupDate)" else ""}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF16A34A)
+                    )
                 }
             }
         }
@@ -396,6 +352,31 @@ fun HistoryExportScreen(
                 }
             }
         }
+    }
+
+    if (showEditProfileDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditProfileDialog = false },
+            title = { Text("Ubah Nama Akun") },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    label = { Text("Nama Akun") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showEditProfileDialog = false
+                    showSaveProfileConfirm = true
+                }) { Text(strings.save) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditProfileDialog = false }) { Text(strings.cancel) }
+            }
+        )
     }
 
     if (showSaveProfileConfirm) {
@@ -434,4 +415,23 @@ fun HistoryExportScreen(
             }
         )
     }
+}
+
+@Composable
+private fun ColorDot(hex: String, selected: Boolean, onClick: () -> Unit) {
+    val c = parseHexColorOrNull(hex) ?: Color.White
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(c)
+            .border(
+                BorderStroke(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Gray
+                ),
+                CircleShape
+            )
+            .clickable(onClick = onClick)
+    )
 }

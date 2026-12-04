@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.DatePickerDialog
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,11 @@ class MainActivity : ComponentActivity() {
             var linkGoogleMode by remember { mutableStateOf(false) }
             var showDateRangeDialog by remember { mutableStateOf(false) }
             var showTutorialDialog by remember { mutableStateOf(false) }
+            var showExitAppConfirm by remember { mutableStateOf(false) }
+
+            BackHandler {
+                showExitAppConfirm = true
+            }
 
             val accountPickerLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
@@ -280,6 +286,26 @@ class MainActivity : ComponentActivity() {
                         },
                         confirmButton = {
                             Button(onClick = { showTutorialDialog = false }) { Text("Mengerti") }
+                        }
+                    )
+                }
+
+                if (showExitAppConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { showExitAppConfirm = false },
+                        title = { Text("Keluar Aplikasi") },
+                        text = { Text("Apakah Anda yakin ingin meninggalkan aplikasi Finansialku?") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showExitAppConfirm = false
+                                    finish()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            ) { Text("Ya, Keluar") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showExitAppConfirm = false }) { Text(strings.cancel) }
                         }
                     )
                 }
