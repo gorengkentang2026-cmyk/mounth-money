@@ -19,6 +19,8 @@ class PreferencesManager(private val context: Context) {
         private val KEY_CUSTOM_ACCENT = stringPreferencesKey("custom_accent_hex")
         private val KEY_CUSTOM_TEXT = stringPreferencesKey("custom_text_hex")
         private val KEY_LAST_DAILY_BACKUP = stringPreferencesKey("last_daily_backup_date")
+        private val KEY_FONT_SIZE = stringPreferencesKey("font_size_key")
+        private val KEY_FONT_FAMILY = stringPreferencesKey("font_family_key")
     }
 
     val userIdFlow: Flow<Int?> = context.dataStore.data.map { it[KEY_USER_ID] }
@@ -28,6 +30,8 @@ class PreferencesManager(private val context: Context) {
     val customAccentFlow: Flow<String> = context.dataStore.data.map { it[KEY_CUSTOM_ACCENT] ?: "" }
     val customTextFlow: Flow<String> = context.dataStore.data.map { it[KEY_CUSTOM_TEXT] ?: "" }
     val lastDailyBackupFlow: Flow<String> = context.dataStore.data.map { it[KEY_LAST_DAILY_BACKUP] ?: "" }
+    val fontSizeFlow: Flow<String> = context.dataStore.data.map { it[KEY_FONT_SIZE] ?: "normal" }
+    val fontFamilyFlow: Flow<String> = context.dataStore.data.map { it[KEY_FONT_FAMILY] ?: "default" }
 
     suspend fun saveUserId(userId: Int?) {
         context.dataStore.edit { prefs ->
@@ -53,5 +57,12 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun saveLastDailyBackupDate(dateStr: String) {
         context.dataStore.edit { it[KEY_LAST_DAILY_BACKUP] = dateStr }
+    }
+
+    suspend fun saveFontSettings(fontSizeKey: String, fontFamilyKey: String) {
+        context.dataStore.edit {
+            it[KEY_FONT_SIZE] = fontSizeKey
+            it[KEY_FONT_FAMILY] = fontFamilyKey
+        }
     }
 }

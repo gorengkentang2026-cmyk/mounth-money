@@ -57,6 +57,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val lastDailyBackupDate: StateFlow<String> = prefs.lastDailyBackupFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, ""
     )
+    val fontSizeKey: StateFlow<String> = prefs.fontSizeFlow.stateIn(
+        viewModelScope, SharingStarted.Eagerly, "normal"
+    )
+    val fontFamilyKey: StateFlow<String> = prefs.fontFamilyFlow.stateIn(
+        viewModelScope, SharingStarted.Eagerly, "default"
+    )
     private val userIdFlow: StateFlow<Int?> = prefs.userIdFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, null
     )
@@ -109,6 +115,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             prefs.saveCustomColors(bgHex.trim(), accentHex.trim(), textHex.trim())
             _uiState.update { it.copy(message = "Warna tampilan & font diperbarui") }
+        }
+    }
+
+    fun setFontSettings(sizeKey: String, familyKey: String) {
+        viewModelScope.launch {
+            prefs.saveFontSettings(sizeKey, familyKey)
+            _uiState.update { it.copy(message = "Ukuran & model font diperbarui") }
+        }
+    }
+
+    fun resetAllHistory() {
+        val uid = _uiState.value.user?.id ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repo.clearAllUserHistory(uid) }
+            _uiState.update { it.copy(message = "Seluruh riwayat transaksi berhasil dibersihkan") }
+            triggerAutoBackup()
+            refreshDashboard()
         }
     }
 

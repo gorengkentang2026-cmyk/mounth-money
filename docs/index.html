@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v2.7 - Web App</title>
+  <title>Finansialku v2.8 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -64,7 +64,7 @@
 <div class="container">
   <div class="topbar">
     <div>
-      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v2.7</small></h2>
+      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v2.8</small></h2>
       <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
     </div>
     <div class="row">
@@ -236,6 +236,24 @@
           <label>Warna Font: <input type="color" id="textColorPicker" value="#09090b" onchange="applyCustomWebColors()" /></label>
           <button onclick="resetWebColors()">Reset Warna</button>
         </div>
+        <div class="row" style="margin-top:8px;">
+          <label>Ukuran Font:
+            <select id="webFontSize" onchange="applyWebFont()">
+              <option value="13px">Kecil</option>
+              <option value="15px" selected>Normal</option>
+              <option value="17px">Besar</option>
+              <option value="19px">Sangat Besar</option>
+            </select>
+          </label>
+          <label>Model Font:
+            <select id="webFontFamily" onchange="applyWebFont()">
+              <option value="system-ui, -apple-system, sans-serif">Default</option>
+              <option value="Arial, Helvetica, sans-serif">Sans Serif</option>
+              <option value="Georgia, 'Times New Roman', serif">Serif</option>
+              <option value="'Courier New', monospace">Monospace</option>
+            </select>
+          </label>
+        </div>
       </details>
       <div class="card row" style="justify-content:space-between;margin-bottom:12px;">
         <b>🌐 Pilihan Bahasa</b>
@@ -249,6 +267,7 @@
         <div class="row">
           <button class="primary" onclick="exportExcel()">Download Excel (.xlsx)</button>
           <button class="primary" onclick="exportPdfSlip()">Download Slip PDF (.pdf)</button>
+          <button class="danger" onclick="resetAllWebHistory()">Reset Semua Riwayat</button>
         </div>
       </div>
       <table>
@@ -802,6 +821,30 @@ function exportPdfSlip() {
   doc.text(`PENERIMAAN BERSIH: ${idr(rInc - rExp)}`, 12, y);
   doc.save(`slip_finansialku_${start}_sd_${end}.pdf`);
 }
+
+function resetAllWebHistory() {
+  if (!confirm("Apakah Anda yakin ingin menghapus SELURUH riwayat transaksi dan planning secara permanen?")) return;
+  const db = getDb();
+  db.transactions = db.transactions.filter(t => t.email !== currentUser.email);
+  db.plans = db.plans.filter(p => p.email !== currentUser.email);
+  saveDb(db);
+  renderAll();
+}
+
+function applyWebFont() {
+  const sz = document.getElementById("webFontSize").value;
+  const fam = document.getElementById("webFontFamily").value;
+  document.body.style.fontSize = sz;
+  document.body.style.fontFamily = fam;
+  localStorage.setItem("finansialku_web_font", JSON.stringify({ sz, fam }));
+}
+(function loadWebFont() {
+  const saved = JSON.parse(localStorage.getItem("finansialku_web_font") || "null");
+  if (saved) {
+    if (saved.sz) { document.body.style.fontSize = saved.sz; document.getElementById("webFontSize").value = saved.sz; }
+    if (saved.fam) { document.body.style.fontFamily = saved.fam; document.getElementById("webFontFamily").value = saved.fam; }
+  }
+})();
 
 window.addEventListener("beforeunload", function (e) {
   if (currentUser) {

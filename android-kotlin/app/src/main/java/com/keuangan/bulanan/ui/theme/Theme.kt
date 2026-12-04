@@ -2,11 +2,16 @@ package com.keuangan.bulanan.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF18181B),
@@ -61,12 +66,41 @@ fun parseHexColorOrNull(hex: String): Color? {
     }.getOrNull()
 }
 
+private fun buildTypography(fontFamilyKey: String): Typography {
+    val family = when (fontFamilyKey) {
+        "sans" -> FontFamily.SansSerif
+        "serif" -> FontFamily.Serif
+        "mono" -> FontFamily.Monospace
+        else -> FontFamily.Default
+    }
+    val base = Typography()
+    return Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = family),
+        displayMedium = base.displayMedium.copy(fontFamily = family),
+        displaySmall = base.displaySmall.copy(fontFamily = family),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family),
+        titleLarge = base.titleLarge.copy(fontFamily = family),
+        titleMedium = base.titleMedium.copy(fontFamily = family),
+        titleSmall = base.titleSmall.copy(fontFamily = family),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family),
+        bodySmall = base.bodySmall.copy(fontFamily = family),
+        labelLarge = base.labelLarge.copy(fontFamily = family),
+        labelMedium = base.labelMedium.copy(fontFamily = family),
+        labelSmall = base.labelSmall.copy(fontFamily = family)
+    )
+}
+
 @Composable
 fun KeuanganTheme(
     themeMode: String = "system",
     customBgHex: String = "",
     customAccentHex: String = "",
     customTextHex: String = "",
+    fontSizeKey: String = "normal",
+    fontFamilyKey: String = "default",
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -112,8 +146,23 @@ fun KeuanganTheme(
         )
     }
 
-    MaterialTheme(
-        colorScheme = scheme,
-        content = content
+    val scaleMultiplier = when (fontSizeKey) {
+        "small" -> 0.88f
+        "large" -> 1.14f
+        "xlarge" -> 1.28f
+        else -> 1.0f
+    }
+    val currentDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = currentDensity.density,
+        fontScale = currentDensity.fontScale * scaleMultiplier
     )
+
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = buildTypography(fontFamilyKey),
+            content = content
+        )
+    }
 }

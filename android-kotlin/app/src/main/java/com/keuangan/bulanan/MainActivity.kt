@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
             val customAccentHex by vm.customAccentHex.collectAsState()
             val customTextHex by vm.customTextHex.collectAsState()
             val lastDailyBackupDate by vm.lastDailyBackupDate.collectAsState()
+            val fontSizeKey by vm.fontSizeKey.collectAsState()
+            val fontFamilyKey by vm.fontFamilyKey.collectAsState()
             val strings = remember(lang) { stringsFor(lang) }
             val context = LocalContext.current
             val snackbarHostState = remember { SnackbarHostState() }
@@ -142,7 +144,9 @@ class MainActivity : ComponentActivity() {
                 themeMode = themeMode,
                 customBgHex = customBgHex,
                 customAccentHex = customAccentHex,
-                customTextHex = customTextHex
+                customTextHex = customTextHex,
+                fontSizeKey = fontSizeKey,
+                fontFamilyKey = fontFamilyKey
             ) {
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -191,6 +195,8 @@ class MainActivity : ComponentActivity() {
                             customBgHex = customBgHex,
                             customAccentHex = customAccentHex,
                             customTextHex = customTextHex,
+                            fontSizeKey = fontSizeKey,
+                            fontFamilyKey = fontFamilyKey,
                             lastDailyBackupDate = lastDailyBackupDate,
                             onLinkGoogle = { launchGoogleSignIn(isLinking = true) },
                             onOpenDateFilter = { showDateRangeDialog = true },
@@ -362,6 +368,8 @@ private fun MainLoggedInContent(
     customBgHex: String,
     customAccentHex: String,
     customTextHex: String,
+    fontSizeKey: String,
+    fontFamilyKey: String,
     lastDailyBackupDate: String,
     onLinkGoogle: () -> Unit,
     onOpenDateFilter: () -> Unit,
@@ -422,6 +430,8 @@ private fun MainLoggedInContent(
                     customBgHex = customBgHex,
                     customAccentHex = customAccentHex,
                     customTextHex = customTextHex,
+                    fontSizeKey = fontSizeKey,
+                    fontFamilyKey = fontFamilyKey,
                     lastDailyBackupDate = lastDailyBackupDate,
                     history = state.monthlyHistory,
                     onDownloadExcel = { vm.downloadAndOpenExport(isExcel = true) },
@@ -429,9 +439,11 @@ private fun MainLoggedInContent(
                     onThemeChange = vm::setThemeMode,
                     onLanguageChange = vm::setLang,
                     onSaveCustomColors = vm::setCustomColors,
+                    onSaveFontSettings = vm::setFontSettings,
                     onUpdateProfile = vm::updateProfile,
                     onBackupToDrive = vm::backupToUri,
                     onRestoreFromDrive = vm::restoreFromUri,
+                    onResetHistory = vm::resetAllHistory,
                     onLinkGoogle = onLinkGoogle,
                     onLogout = vm::logout
                 )

@@ -274,6 +274,18 @@ class LocalRepository(context: Context) {
         )
     }
 
+    fun clearAllUserHistory(userId: Int) {
+        val db = dbHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("transactions", "user_id = ?", arrayOf(userId.toString()))
+            db.delete("purchase_plans", "user_id = ?", arrayOf(userId.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun updateTransaction(
         userId: Int,
         txId: Int,

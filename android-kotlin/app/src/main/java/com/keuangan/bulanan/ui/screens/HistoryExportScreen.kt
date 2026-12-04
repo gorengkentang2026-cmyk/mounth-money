@@ -50,6 +50,8 @@ fun HistoryExportScreen(
     customBgHex: String,
     customAccentHex: String,
     customTextHex: String,
+    fontSizeKey: String,
+    fontFamilyKey: String,
     lastDailyBackupDate: String,
     history: List<MonthlyHistoryDto>,
     onDownloadExcel: () -> Unit,
@@ -57,9 +59,11 @@ fun HistoryExportScreen(
     onThemeChange: (String) -> Unit,
     onLanguageChange: (String) -> Unit,
     onSaveCustomColors: (String, String, String) -> Unit,
+    onSaveFontSettings: (String, String) -> Unit,
     onUpdateProfile: (String, Uri?) -> Unit,
     onBackupToDrive: (Uri) -> Unit,
     onRestoreFromDrive: (Uri) -> Unit,
+    onResetHistory: () -> Unit,
     onLinkGoogle: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -75,6 +79,7 @@ fun HistoryExportScreen(
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var showSaveProfileConfirm by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showResetHistoryConfirm by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -260,6 +265,30 @@ fun HistoryExportScreen(
                             }
                         }
 
+                        Text("Ukuran Font:", style = MaterialTheme.typography.labelSmall)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val sizeOpts = listOf("small" to "Kecil", "normal" to "Normal", "large" to "Besar", "xlarge" to "Sangat Besar")
+                            items(sizeOpts) { (key, label) ->
+                                FilterChip(
+                                    selected = fontSizeKey == key,
+                                    onClick = { onSaveFontSettings(key, fontFamilyKey) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+
+                        Text("Model Font:", style = MaterialTheme.typography.labelSmall)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val familyOpts = listOf("default" to "Default", "sans" to "Sans Serif", "serif" to "Serif", "mono" to "Monospace")
+                            items(familyOpts) { (key, label) ->
+                                FilterChip(
+                                    selected = fontFamilyKey == key,
+                                    onClick = { onSaveFontSettings(fontSizeKey, key) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -385,6 +414,14 @@ fun HistoryExportScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFF16A34A)
                     )
+                    OutlinedButton(
+                        onClick = { showResetHistoryConfirm = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Reset / Bersihkan Semua Riwayat")
+                    }
                 }
             }
         }
@@ -511,6 +548,26 @@ fun HistoryExportScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutConfirm = false }) { Text(strings.cancel) }
+            }
+        )
+    }
+
+    if (showResetHistoryConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetHistoryConfirm = false },
+            title = { Text("Reset Semua Riwayat?") },
+            text = { Text("Apakah Anda yakin ingin menghapus SELURUH riwayat transaksi dan planning secara permanen? Tindakan ini tidak dapat dibatalkan.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResetHistoryConfirm = false
+                        onResetHistory()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Ya, Bersihkan Semua") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetHistoryConfirm = false }) { Text(strings.cancel) }
             }
         )
     }
