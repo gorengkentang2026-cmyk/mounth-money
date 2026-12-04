@@ -52,9 +52,11 @@ fun TransactionsScreen(
     transactions: List<TransactionDto>,
     strings: AppStrings,
     onAddTransaction: (type: String, title: String, category: String, amount: Double, date: String) -> Unit,
+    onUpdateTransaction: (id: Int, type: String, title: String, category: String, amount: Double, date: String) -> Unit,
     onDeleteTransaction: (Int) -> Unit
 ) {
     var showAddSheet by remember { mutableStateOf(false) }
+    var editingTx by remember { mutableStateOf<TransactionDto?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var filterType by remember { mutableStateOf("all") }
     val context = LocalContext.current
@@ -78,7 +80,10 @@ fun TransactionsScreen(
     Scaffold(
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showAddSheet = true },
+                onClick = {
+                    editingTx = null
+                    showAddSheet = true
+                },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text(strings.addTransaction) }
             )
@@ -237,6 +242,20 @@ fun TransactionsScreen(
                                         color = accent
                                     )
                                     IconButton(
+                                        onClick = {
+                                            editingTx = tx
+                                            showAddSheet = true
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Edit,
+                                            contentDescription = "Edit",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    IconButton(
                                         onClick = { onDeleteTransaction(tx.id) },
                                         modifier = Modifier.size(32.dp)
                                     ) {
@@ -268,15 +287,33 @@ fun TransactionsScreen(
             "Gaji / Penghasilan" to Icons.Default.Work,
             "Lainnya" to Icons.Default.Edit
         )
-        var type by remember { mutableStateOf("expense") }
-        var title by remember { mutableStateOf("") }
-        var selectedPreset by remember { mutableStateOf("Keperluan Rumah Tangga") }
-        var customCategory by remember { mutableStateOf("") }
-        var amountDigits by remember { mutableStateOf("") }
-        var txDate by remember { mutableStateOf(LocalDate.now().toString()) }
+        val presetNames = presetCategories.map { it.first }
+        val initTx = editingTx
+        val initIsPreset = initTx != null && presetNames.contains(initTx.category) && initTx.category != "Lainnya"
+        var type by remember(initTx) { mutableStateOf(initTx?.type ?: "expense") }
+        var title by remember(initTx) { mutableStateOf(initTx?.title ?: "") }
+        var selectedPreset by remember(initTx) {
+            mutableStateOf(
+                when {
+                    initTx == null -> "Keperluan Rumah Tangga"
+                    initIsPreset -> initTx.category
+                    else -> "Lainnya"
+                }
+            )
+        }
+        var customCategory by remember(initTx) {
+            mutableStateOf(if (initTx != null && !initIsPreset) initTx.category else "")
+        }
+        var amountDigits by remember(initTx) {
+            mutableStateOf(if (initTx != null) initTx.amount.toLong().toString() else "")
+        }
+        var txDate by remember(initTx) { mutableStateOf(initTx?.txDate ?: LocalDate.now().toString()) }
 
         ModalBottomSheet(
-            onDismissRequest = { showAddSheet = false },
+            onDismissRequest = {
+                editingTx = null
+                showAddSheet = false
+            },
             sheetState = sheetState
         ) {
             Column(
@@ -292,11 +329,14 @@ fun TransactionsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = strings.addTransaction,
+                        text = if (initTx != null) "Edit Transaksi" else strings.addTransaction,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
-                    IconButton(onClick = { showAddSheet = false }) {
+                    IconButton(onClick = {
+                        editingTx = null
+                        showAddSheet = false
+                    }) {
                         Icon(Icons.Default.Close, contentDescription = strings.cancel)
                     }
                 }
@@ -456,7 +496,12 @@ fun TransactionsScreen(
                             selectedPreset
                         }
                         if (title.isNotBlank() && amount > 0) {
-                            onAddTransaction(type, title, finalCategory, amount, txDate)
+                            if (initTx != null) {
+                                onUpdateTransaction(initTx.id, type, title, finalCategory, amount, txDate)
+                            } else {
+                                onAddTransaction(type, title, finalCategory, amount, txDate)
+                            }
+                            editingTx = null
                             showAddSheet = false
                         }
                     },

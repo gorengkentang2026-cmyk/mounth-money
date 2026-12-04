@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,14 +24,19 @@ import com.keuangan.bulanan.viewmodel.formatRupiah
 fun PlanningScreen(
     plans: List<PurchasePlanDto>,
     onAddPlan: (itemName: String, price: Double, priority: String) -> Unit,
+    onUpdatePlan: (planId: Int, itemName: String, price: Double, priority: String) -> Unit,
     onMarkPurchased: (Int) -> Unit,
     onDeletePlan: (Int) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingPlan by remember { mutableStateOf<PurchasePlanDto?>(null) }
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
+            FloatingActionButton(onClick = {
+                editingPlan = null
+                showAddDialog = true
+            }) {
                 Icon(Icons.Default.Add, contentDescription = "Tambah Planning")
             }
         }
@@ -75,6 +81,12 @@ fun PlanningScreen(
                                         Icon(Icons.Default.CheckCircle, contentDescription = "Tandai Terbeli")
                                     }
                                 }
+                                IconButton(onClick = {
+                                    editingPlan = plan
+                                    showAddDialog = true
+                                }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                }
                                 IconButton(onClick = { onDeletePlan(plan.id) }) {
                                     Icon(Icons.Default.Delete, contentDescription = "Hapus")
                                 }
@@ -87,13 +99,19 @@ fun PlanningScreen(
     }
 
     if (showAddDialog) {
-        var itemName by remember { mutableStateOf("") }
-        var priceText by remember { mutableStateOf("") }
-        var priority by remember { mutableStateOf("medium") }
+        val initPlan = editingPlan
+        var itemName by remember(initPlan) { mutableStateOf(initPlan?.itemName ?: "") }
+        var priceText by remember(initPlan) {
+            mutableStateOf(if (initPlan != null) initPlan.estimatedPrice.toLong().toString() else "")
+        }
+        var priority by remember(initPlan) { mutableStateOf(initPlan?.priority ?: "medium") }
 
         AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text("Tambah Planning Pembelian") },
+            onDismissRequest = {
+                editingPlan = null
+                showAddDialog = false
+            },
+            title = { Text(if (initPlan != null) "Edit Planning Pembelian" else "Tambah Planning Pembelian") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -129,13 +147,21 @@ fun PlanningScreen(
                 Button(onClick = {
                     val price = priceText.toDoubleOrNull() ?: 0.0
                     if (itemName.isNotBlank() && price > 0) {
-                        onAddPlan(itemName, price, priority)
+                        if (initPlan != null) {
+                            onUpdatePlan(initPlan.id, itemName, price, priority)
+                        } else {
+                            onAddPlan(itemName, price, priority)
+                        }
+                        editingPlan = null
                         showAddDialog = false
                     }
                 }) { Text("Simpan") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Batal") }
+                TextButton(onClick = {
+                    editingPlan = null
+                    showAddDialog = false
+                }) { Text("Batal") }
             }
         )
     }

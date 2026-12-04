@@ -274,6 +274,30 @@ class LocalRepository(context: Context) {
         )
     }
 
+    fun updateTransaction(
+        userId: Int,
+        txId: Int,
+        type: String,
+        title: String,
+        category: String,
+        amount: Double,
+        date: String
+    ) {
+        val cv = ContentValues().apply {
+            put("type", type)
+            put("title", title.trim())
+            put("category", category.ifBlank { "Umum" }.trim())
+            put("amount", amount)
+            put("tx_date", date)
+        }
+        dbHelper.writableDatabase.update(
+            "transactions",
+            cv,
+            "id = ? AND user_id = ?",
+            arrayOf(txId.toString(), userId.toString())
+        )
+    }
+
     fun getPlans(userId: Int, month: String): List<PurchasePlanDto> {
         val list = mutableListOf<PurchasePlanDto>()
         dbHelper.readableDatabase.rawQuery(
@@ -350,6 +374,20 @@ class LocalRepository(context: Context) {
     fun deletePlan(userId: Int, planId: Int) {
         dbHelper.writableDatabase.delete(
             "purchase_plans",
+            "id = ? AND user_id = ?",
+            arrayOf(planId.toString(), userId.toString())
+        )
+    }
+
+    fun updatePlan(userId: Int, planId: Int, itemName: String, price: Double, priority: String) {
+        val cv = ContentValues().apply {
+            put("item_name", itemName.trim())
+            put("estimated_price", price)
+            put("priority", priority)
+        }
+        dbHelper.writableDatabase.update(
+            "purchase_plans",
+            cv,
             "id = ? AND user_id = ?",
             arrayOf(planId.toString(), userId.toString())
         )

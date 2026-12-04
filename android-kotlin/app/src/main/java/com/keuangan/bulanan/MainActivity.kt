@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -47,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
             var linkGoogleMode by remember { mutableStateOf(false) }
             var showDateRangeDialog by remember { mutableStateOf(false) }
+            var showTutorialDialog by remember { mutableStateOf(false) }
 
             val accountPickerLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
@@ -151,6 +154,7 @@ class MainActivity : ComponentActivity() {
                                     vm.selectMonth(ym.toString())
                                 },
                                 onOpenDateFilter = { showDateRangeDialog = true },
+                                onOpenTutorial = { showTutorialDialog = true },
                                 onToggleTheme = {
                                     val next = if (themeMode == "dark") "light" else "dark"
                                     vm.setThemeMode(next)
@@ -256,6 +260,29 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+
+                if (showTutorialDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showTutorialDialog = false },
+                        title = { Text("Panduan Pemakaian Finansialku") },
+                        text = {
+                            Column(
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("1. Catat Pemasukan Pertama (Saldo Awal): Buka tab Transaksi → tekan Tambah Transaksi → pilih Pemasukan → isi nominal (titik ribuan otomatis) → pilih kategori → Simpan.")
+                                Text("2. Catat Pengeluaran: Pilih tombol Pengeluaran (kotak biru muda), pilih kategori dari grid 2 kolom (atau Lainnya untuk isi bebas), lalu pilih tanggal di kalender.")
+                                Text("3. Edit / Hapus Data: Ketuk ikon pensil (Edit) di kartu transaksi atau planning untuk mengubah nominal, judul, kategori, atau tanggal.")
+                                Text("4. Atur Rentang Tanggal: Ketuk ikon kalender atau banner Periode di atas untuk memfilter tanggal tertentu (mis. Tgl 25 - 24 siklus gajian).")
+                                Text("5. Planning Pembelian: Buka tab Planning untuk mencatat rencana belanja. Jika sudah dibeli, ketuk centang agar otomatis masuk ke pengeluaran.")
+                                Text("6. Grafik & Laporan: Di Ringkasan tersedia grafik Per Hari, Per Minggu, dan Per Bulan (ketuk batang untuk detail). Di Riwayat tersedia Download Excel, Slip PDF, serta Backup & Pulihkan data.")
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = { showTutorialDialog = false }) { Text("Mengerti") }
+                        }
+                    )
+                }
             }
         }
     }
@@ -269,6 +296,7 @@ private fun KeuanganTopBar(
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onOpenDateFilter: () -> Unit,
+    onOpenTutorial: () -> Unit,
     onToggleTheme: () -> Unit
 ) {
     TopAppBar(
@@ -285,6 +313,9 @@ private fun KeuanganTopBar(
             }
             IconButton(onClick = onOpenDateFilter) {
                 Icon(Icons.Default.DateRange, contentDescription = "Pilih Rentang Tanggal")
+            }
+            IconButton(onClick = onOpenTutorial) {
+                Icon(Icons.Default.HelpOutline, contentDescription = "Panduan")
             }
             IconButton(onClick = onToggleTheme) {
                 Icon(
@@ -346,11 +377,13 @@ private fun MainLoggedInContent(
                     transactions = state.transactions,
                     strings = strings,
                     onAddTransaction = vm::addTransaction,
+                    onUpdateTransaction = vm::updateTransaction,
                     onDeleteTransaction = vm::deleteTransaction
                 )
                 2 -> PlanningScreen(
                     plans = state.plans,
                     onAddPlan = vm::addPlan,
+                    onUpdatePlan = vm::updatePlan,
                     onMarkPurchased = vm::markPlanPurchased,
                     onDeletePlan = vm::deletePlan
                 )

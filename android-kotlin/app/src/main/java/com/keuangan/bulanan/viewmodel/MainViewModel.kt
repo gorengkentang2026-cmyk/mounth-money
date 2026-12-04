@@ -337,6 +337,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateTransaction(id: Int, type: String, title: String, category: String, amount: Double, date: String) {
+        val uid = _uiState.value.user?.id ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                repo.updateTransaction(uid, id, type, title, category, amount, date)
+            }
+            _uiState.update { it.copy(message = "Transaksi diperbarui") }
+            triggerAutoBackup()
+            refreshDashboard()
+        }
+    }
+
     fun addPlan(itemName: String, price: Double, priority: String) {
         val uid = _uiState.value.user?.id ?: return
         val month = _uiState.value.selectedMonth
@@ -362,6 +374,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val uid = _uiState.value.user?.id ?: return
         viewModelScope.launch {
             withContext(Dispatchers.IO) { repo.deletePlan(uid, planId) }
+            triggerAutoBackup()
+            refreshDashboard()
+        }
+    }
+
+    fun updatePlan(planId: Int, itemName: String, price: Double, priority: String) {
+        val uid = _uiState.value.user?.id ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repo.updatePlan(uid, planId, itemName, price, priority) }
+            _uiState.update { it.copy(message = "Planning diperbarui") }
             triggerAutoBackup()
             refreshDashboard()
         }
