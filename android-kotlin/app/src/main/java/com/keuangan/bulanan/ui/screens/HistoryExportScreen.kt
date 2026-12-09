@@ -151,7 +151,7 @@ fun HistoryExportScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Pengaturan Akun (${user?.name ?: "Pengguna"})",
+                                text = "${strings.accountSettings} (${user?.name ?: "User"})",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
@@ -183,7 +183,7 @@ fun HistoryExportScreen(
                             ) {
                                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Ubah Nama", style = MaterialTheme.typography.labelMedium)
+                                Text(strings.changeName, style = MaterialTheme.typography.labelMedium)
                             }
                             OutlinedButton(
                                 onClick = { imagePicker.launch("image/*") },
@@ -197,13 +197,13 @@ fun HistoryExportScreen(
                                 OutlinedButton(
                                     onClick = onLinkGoogle,
                                     modifier = Modifier.weight(1f)
-                                ) { Text("Tautkan Google", style = MaterialTheme.typography.labelMedium) }
+                                ) { Text(strings.linkGoogle, style = MaterialTheme.typography.labelMedium) }
                             }
                             Button(
                                 onClick = { showLogoutConfirm = true },
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                                 modifier = Modifier.weight(1f)
-                            ) { Text("Log Out", style = MaterialTheme.typography.labelMedium) }
+                            ) { Text(strings.logoutBtn, style = MaterialTheme.typography.labelMedium) }
                         }
                     }
                 }
@@ -223,7 +223,7 @@ fun HistoryExportScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Text("Pengaturan Tampilan & Tema", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(strings.appearanceSettings, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         }
                         Icon(
                             if (showAppearanceSection) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -265,9 +265,9 @@ fun HistoryExportScreen(
                             }
                         }
 
-                        Text("Ukuran Font:", style = MaterialTheme.typography.labelSmall)
+                        Text(strings.fontSizeLabel, style = MaterialTheme.typography.labelSmall)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val sizeOpts = listOf("small" to "Kecil", "normal" to "Normal", "large" to "Besar", "xlarge" to "Sangat Besar")
+                            val sizeOpts = listOf("small" to "Kecil / S", "normal" to "Normal", "large" to "Besar / L", "xlarge" to "XL")
                             items(sizeOpts) { (key, label) ->
                                 FilterChip(
                                     selected = fontSizeKey == key,
@@ -277,9 +277,16 @@ fun HistoryExportScreen(
                             }
                         }
 
-                        Text("Model Font:", style = MaterialTheme.typography.labelSmall)
+                        Text(strings.fontStyleLabel, style = MaterialTheme.typography.labelSmall)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val familyOpts = listOf("default" to "Default", "sans" to "Sans Serif", "serif" to "Serif", "mono" to "Monospace")
+                        val familyOpts = listOf(
+                            "default" to "Default",
+                            "arial" to "Arial",
+                            "aptos" to "Aptos",
+                            "sans" to "Sans Serif",
+                            "serif" to "Serif",
+                            "mono" to "Monospace"
+                        )
                             items(familyOpts) { (key, label) ->
                                 FilterChip(
                                     selected = fontFamilyKey == key,
@@ -403,14 +410,14 @@ fun HistoryExportScreen(
                         OutlinedButton(
                             onClick = { backupLauncher.launch("finansialku_backup_${user?.email ?: "data"}.json") },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Backup Drive / HP") }
+                        ) { Text(strings.backupDriveBtn) }
                         OutlinedButton(
                             onClick = { restoreLauncher.launch(arrayOf("application/json")) },
                             modifier = Modifier.weight(1f)
-                        ) { Text("Pulihkan Backup") }
+                        ) { Text(strings.restoreBackupBtn) }
                     }
                     Text(
-                        text = "Auto-Backup Harian: Aktif${if (lastDailyBackupDate.isNotBlank()) " ($lastDailyBackupDate)" else ""}",
+                        text = "${strings.autoBackupActive}${if (lastDailyBackupDate.isNotBlank()) " ($lastDailyBackupDate)" else ""}",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFF16A34A)
                     )
@@ -420,7 +427,7 @@ fun HistoryExportScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Reset / Bersihkan Semua Riwayat")
+                        Text(strings.resetHistoryBtn)
                     }
                 }
             }
@@ -459,7 +466,7 @@ fun HistoryExportScreen(
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("Saldo Akhir", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(strings.endingBalance, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(formatRupiah(item.endingBalance), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                             }
                         }

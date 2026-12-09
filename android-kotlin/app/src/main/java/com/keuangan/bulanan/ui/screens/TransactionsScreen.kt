@@ -21,10 +21,14 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Work
@@ -57,6 +61,7 @@ fun TransactionsScreen(
 ) {
     var showAddSheet by remember { mutableStateOf(false) }
     var editingTx by remember { mutableStateOf<TransactionDto?>(null) }
+    var deletingTx by remember { mutableStateOf<TransactionDto?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var filterType by remember { mutableStateOf("all") }
     val context = LocalContext.current
@@ -126,7 +131,7 @@ fun TransactionsScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text("Cari judul, kategori, tanggal...") },
+                placeholder = { Text(strings.searchPlaceholder) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -136,7 +141,7 @@ fun TransactionsScreen(
                 FilterChip(
                     selected = filterType == "all",
                     onClick = { filterType = "all" },
-                    label = { Text("Semua (${transactions.size})") }
+                    label = { Text("${strings.allFilter} (${transactions.size})") }
                 )
                 FilterChip(
                     selected = filterType == "income",
@@ -256,7 +261,7 @@ fun TransactionsScreen(
                                         )
                                     }
                                     IconButton(
-                                        onClick = { onDeleteTransaction(tx.id) },
+                                        onClick = { deletingTx = tx },
                                         modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(
@@ -280,8 +285,13 @@ fun TransactionsScreen(
         val presetCategories: List<Pair<String, ImageVector>> = listOf(
             "Keperluan Rumah Tangga" to Icons.Default.Home,
             "Tagihan Rutin" to Icons.Default.Receipt,
+            "Jajan" to Icons.Default.Fastfood,
+            "Makan di Luar" to Icons.Default.Restaurant,
             "Transportasi" to Icons.Default.DirectionsCar,
             "Hiburan" to Icons.Default.Movie,
+            "Suami" to Icons.Default.Person,
+            "Istri" to Icons.Default.Person,
+            "Orang Tua" to Icons.Default.People,
             "Keagamaan" to Icons.Default.Favorite,
             "Sekolah" to Icons.Default.School,
             "Gaji / Penghasilan" to Icons.Default.Work,
@@ -329,7 +339,7 @@ fun TransactionsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (initTx != null) "Edit Transaksi" else strings.addTransaction,
+                        text = if (initTx != null) strings.editTransaction else strings.addTransaction,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -404,7 +414,7 @@ fun TransactionsScreen(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Judul Transaksi") },
+                    label = { Text(strings.titleLabel) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -412,7 +422,7 @@ fun TransactionsScreen(
 
                 // Grid Kategori 2 Kolom (Tanpa Geser Samping)
                 Text(
-                    text = "Pilih Kategori",
+                    text = strings.selectCategory,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -461,7 +471,7 @@ fun TransactionsScreen(
                     OutlinedTextField(
                         value = customCategory,
                         onValueChange = { customCategory = it },
-                        label = { Text("Keterangan / Kategori Lainnya") },
+                        label = { Text(strings.customCategoryLabel) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -484,7 +494,7 @@ fun TransactionsScreen(
                 ) {
                     Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Tanggal: $txDate")
+                    Text("${strings.dateLabel}: $txDate")
                 }
 
                 Button(
@@ -514,6 +524,29 @@ fun TransactionsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    val txToDelete = deletingTx
+    if (txToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { deletingTx = null },
+            title = { Text(strings.deleteTxTitle) },
+            text = {
+                Text("Apakah Anda yakin ingin menghapus transaksi \"${txToDelete.title}\" (${formatRupiah(txToDelete.amount)}) pada ${txToDelete.txDate}?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteTransaction(txToDelete.id)
+                        deletingTx = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Ya, Hapus") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingTx = null }) { Text(strings.cancel) }
+            }
+        )
     }
 }
 

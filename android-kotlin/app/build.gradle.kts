@@ -12,8 +12,8 @@ android {
         applicationId = "com.keuangan.bulanan"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "2.8"
+        versionCode = 23
+        versionName = "3.2"
     }
 
     signingConfigs {

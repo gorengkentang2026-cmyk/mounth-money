@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v2.8 - Web App</title>
+  <title>Finansialku v3.2 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#18181b" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
@@ -64,10 +67,11 @@
 <div class="container">
   <div class="topbar">
     <div>
-      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v2.8</small></h2>
+      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v3.2</small></h2>
       <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
     </div>
     <div class="row">
+      <button id="installPwaBtn" class="primary hidden" onclick="installPwa()">📲 Install PWA</button>
       <button id="periodModalBtn" onclick="openPeriodModal()">📅 <span id="periodBtnText">Periode</span></button>
       <button id="langBtn" onclick="toggleLang()">ID / EN</button>
       <button id="themeBtn" onclick="toggleTheme()">Mode Gelap</button>
@@ -176,8 +180,13 @@
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:10px;max-width:480px;" id="webCatGrid">
         <button type="button" class="type-btn active" onclick="pickWebCat('Keperluan Rumah Tangga', this)">🏠 Rumah Tangga</button>
         <button type="button" class="type-btn" onclick="pickWebCat('Tagihan Rutin', this)">🧾 Tagihan Rutin</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Jajan', this)">🍪 Jajan</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Makan di Luar', this)">🍽️ Makan di Luar</button>
         <button type="button" class="type-btn" onclick="pickWebCat('Transportasi', this)">🚗 Transportasi</button>
         <button type="button" class="type-btn" onclick="pickWebCat('Hiburan', this)">🎬 Hiburan</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Suami', this)">👨 Suami</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Istri', this)">👩 Istri</button>
+        <button type="button" class="type-btn" onclick="pickWebCat('Orang Tua', this)">👴 Orang Tua</button>
         <button type="button" class="type-btn" onclick="pickWebCat('Keagamaan', this)">🕌 Keagamaan</button>
         <button type="button" class="type-btn" onclick="pickWebCat('Sekolah', this)">🎓 Sekolah</button>
         <button type="button" class="type-btn" onclick="pickWebCat('Gaji / Penghasilan', this)">💼 Gaji / Usaha</button>
@@ -248,7 +257,9 @@
           <label>Model Font:
             <select id="webFontFamily" onchange="applyWebFont()">
               <option value="system-ui, -apple-system, sans-serif">Default</option>
-              <option value="Arial, Helvetica, sans-serif">Sans Serif</option>
+              <option value="Arial, Helvetica, sans-serif">Arial</option>
+              <option value="Aptos, 'Segoe UI', Calibri, Arial, sans-serif">Aptos</option>
+              <option value="Verdana, Geneva, sans-serif">Sans Serif</option>
               <option value="Georgia, 'Times New Roman', serif">Serif</option>
               <option value="'Courier New', monospace">Monospace</option>
             </select>
@@ -336,6 +347,14 @@ function applyLangTexts() {
   document.getElementById("btnCancelModal").textContent = en ? "Cancel" : "Batal";
   document.getElementById("btnApplyModal").textContent = en ? "Apply" : "Terapkan";
   document.getElementById("langBtn").textContent = en ? "EN" : "ID";
+  document.getElementById("logoutBtn").textContent = en ? "Log Out" : "Keluar";
+  const tabs = document.querySelectorAll(".tab");
+  if (tabs.length >= 4) {
+    tabs[0].textContent = en ? "Chart" : "Grafik";
+    tabs[1].textContent = en ? "Transactions" : "Transaksi";
+    tabs[2].textContent = en ? "Planning" : "Planning";
+    tabs[3].textContent = en ? "History & Export" : "Riwayat & Export";
+  }
 }
 applyLangTexts();
 
@@ -560,6 +579,7 @@ function addTransaction() {
 }
 
 function delTx(id) {
+  if (!confirm("Apakah Anda yakin ingin menghapus transaksi ini?")) return;
   const db = getDb();
   db.transactions = db.transactions.filter(t => !(t.id === id && t.email === currentUser.email));
   saveDb(db);
@@ -766,11 +786,64 @@ function renderChart(start, end, rangeTxs, histRows) {
 
 function exportExcel() {
   const db = getDb(), start = startPicker.value, end = endPicker.value;
-  const txs = db.transactions.filter(t => t.email === currentUser.email && t.txDate >= start && t.txDate <= end);
+  const userTxs = db.transactions.filter(t => t.email === currentUser.email);
+  const txs = userTxs.filter(t => t.txDate >= start && t.txDate <= end);
+  const incomes = txs.filter(t => t.type === "income");
+  const expenses = txs.filter(t => t.type === "expense");
   const plans = db.plans.filter(p => p.email === currentUser.email && p.month === end.slice(0, 7));
+
+  const totalInc = userTxs.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+  const totalExp = userTxs.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  const rInc = incomes.reduce((s, t) => s + t.amount, 0);
+  const rExp = expenses.reduce((s, t) => s + t.amount, 0);
+
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txs), "Transaksi");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(plans), "Planning");
+  const sumRows = [
+    ["FINANSIALKU - LAPORAN KEUANGAN LENGKAP", `${start} s/d ${end}`],
+    ["Pengguna", `${currentUser.name} (${currentUser.email})`],
+    [],
+    ["Indikator", "Nominal (Rp)"],
+    ["Saldo Keseluruhan", totalInc - totalExp],
+    ["Total Pemasukan Periode", rInc],
+    ["Total Pengeluaran Periode", rExp],
+    ["Arus Kas Bersih", rInc - rExp],
+    ["Rasio Pengeluaran (%)", rInc > 0 ? Number(((rExp / rInc) * 100).toFixed(1)) : 0]
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sumRows), "Ringkasan");
+
+  const splitRows = [
+    ["A. RINCIAN PEMASUKAN"],
+    ["No", "Tanggal", "Judul", "Kategori", "Nominal (Rp)"],
+    ...incomes.map((t, i) => [i + 1, t.txDate, t.title, t.category, t.amount]),
+    ["", "", "TOTAL PEMASUKAN", "", rInc],
+    [],
+    ["B. RINCIAN PENGELUARAN"],
+    ["No", "Tanggal", "Judul", "Kategori", "Nominal (Rp)"],
+    ...expenses.map((t, i) => [i + 1, t.txDate, t.title, t.category, t.amount]),
+    ["", "", "TOTAL PENGELUARAN", "", rExp],
+    [],
+    ["", "", "SELISIH BERSIH", "", rInc - rExp]
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(splitRows), "Masuk & Keluar");
+
+  const catMap = {};
+  txs.forEach(t => {
+    const k = `${t.type}|${t.category}`;
+    if (!catMap[k]) catMap[k] = { type: t.type, cat: t.category, count: 0, total: 0 };
+    catMap[k].count++;
+    catMap[k].total += t.amount;
+  });
+  const catRows = [
+    ["Tipe", "Kategori", "Jumlah Transaksi", "Total Nominal (Rp)"],
+    ...Object.values(catMap).map(c => [c.type === "income" ? "Pemasukan" : "Pengeluaran", c.cat, c.count, c.total])
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(catRows), "Rekap Kategori");
+
+  const planRows = [
+    ["No", "Nama Barang", "Estimasi Harga (Rp)", "Bulan", "Prioritas", "Status"],
+    ...plans.map((p, i) => [i + 1, p.itemName, p.price, p.month, p.priority, p.status === "purchased" ? "Sudah Dibeli" : "Menunggu"])
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(planRows), "Planning");
   XLSX.writeFile(wb, `finansialku_${start}_sd_${end}.xlsx`);
 }
 
@@ -784,42 +857,51 @@ function exportPdfSlip() {
   const rInc = incomes.reduce((s, t) => s + t.amount, 0);
   const rExp = expenses.reduce((s, t) => s + t.amount, 0);
 
-  doc.setFillColor(30, 58, 138);
-  doc.rect(10, 10, 190, 20, "F");
+  doc.setFillColor(15, 23, 42);
+  doc.rect(10, 10, 190, 22, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(13);
-  doc.text("FINANSIALKU - SLIP LAPORAN KEUANGAN", 15, 20);
+  doc.text("FINANSIALKU - LAPORAN KEUANGAN RINCI", 15, 20);
   doc.setFontSize(9);
-  doc.text(`Periode: ${start} s/d ${end} | ${currentUser.name} (${currentUser.email})`, 15, 26);
+  doc.text(`Periode: ${start} s/d ${end} | ${currentUser.name} (${currentUser.email})`, 15, 27);
 
-  doc.setFillColor(22, 101, 52); doc.rect(10, 35, 92, 8, "F");
-  doc.setFillColor(153, 27, 27); doc.rect(108, 35, 92, 8, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.text("A. PEMASUKAN (PENDAPATAN)", 13, 40.5);
-  doc.text("B. PENGELUARAN (BIAYA)", 111, 40.5);
-
+  let y = 39;
   doc.setTextColor(15, 23, 42);
-  let y = 50;
-  const maxR = Math.max(incomes.length, expenses.length, 1);
-  for (let i = 0; i < maxR; i++) {
-    if (incomes[i]) {
-      doc.text(`${incomes[i].txDate.slice(5)} ${incomes[i].title.slice(0, 18)}`, 12, y);
-      doc.text(idr(incomes[i].amount), 100, y, { align: "right" });
-    }
-    if (expenses[i]) {
-      doc.text(`${expenses[i].txDate.slice(5)} ${expenses[i].title.slice(0, 18)}`, 110, y);
-      doc.text(idr(expenses[i].amount), 198, y, { align: "right" });
-    }
+  doc.setFontSize(9.5);
+  doc.text(`Pemasukan: ${idr(rInc)}   |   Pengeluaran: ${idr(rExp)}   |   Selisih: ${idr(rInc - rExp)}`, 12, y);
+  y += 8;
+
+  function drawSection(title, rgb, list, totalLabel, totalVal) {
+    if (y > 260) { doc.addPage(); y = 16; }
+    doc.setFillColor(...rgb); doc.rect(10, y, 190, 8, "F");
+    doc.setTextColor(255, 255, 255); doc.setFontSize(9.5);
+    doc.text(title, 13, y + 5.5); y += 8;
+    doc.setFillColor(30, 41, 59); doc.rect(10, y, 190, 7, "F");
+    doc.setFontSize(8.5);
+    doc.text("No", 12, y + 5); doc.text("Tanggal", 22, y + 5); doc.text("Kategori", 48, y + 5); doc.text("Keterangan", 95, y + 5); doc.text("Nominal", 196, y + 5, { align: "right" });
     y += 7;
+    doc.setTextColor(15, 23, 42);
+    if (!list.length) {
+      doc.text("- Tidak ada data -", 14, y + 5); y += 7;
+    } else {
+      list.forEach((t, i) => {
+        if (y > 275) { doc.addPage(); y = 16; }
+        doc.text(String(i + 1), 12, y + 5);
+        doc.text(t.txDate, 22, y + 5);
+        doc.text((t.category || "").slice(0, 20), 48, y + 5);
+        doc.text((t.title || "").slice(0, 28), 95, y + 5);
+        doc.text(idr(t.amount), 196, y + 5, { align: "right" });
+        y += 6.5;
+      });
+    }
+    doc.line(10, y, 200, y); y += 5;
+    doc.text(totalLabel, 48, y); doc.text(idr(totalVal), 196, y, { align: "right" });
+    y += 10;
   }
-  y += 4;
-  doc.line(10, y, 102, y); doc.line(108, y, 200, y);
-  y += 7;
-  doc.text("TOTAL PEMASUKAN", 12, y); doc.text(idr(rInc), 100, y, { align: "right" });
-  doc.text("TOTAL PENGELUARAN", 110, y); doc.text(idr(rExp), 198, y, { align: "right" });
-  y += 10;
-  doc.text(`PENERIMAAN BERSIH: ${idr(rInc - rExp)}`, 12, y);
-  doc.save(`slip_finansialku_${start}_sd_${end}.pdf`);
+
+  drawSection(`A. RINCIAN PEMASUKAN (${incomes.length})`, [22, 101, 52], incomes, "TOTAL PEMASUKAN", rInc);
+  drawSection(`B. RINCIAN PENGELUARAN (${expenses.length})`, [153, 27, 27], expenses, "TOTAL PENGELUARAN", rExp);
+  doc.save(`laporan_finansialku_${start}_sd_${end}.pdf`);
 }
 
 function resetAllWebHistory() {
@@ -852,6 +934,25 @@ window.addEventListener("beforeunload", function (e) {
     e.returnValue = "Apakah Anda yakin ingin meninggalkan aplikasi Finansialku?";
   }
 });
+
+let deferredPwaPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPwaPrompt = e;
+  document.getElementById("installPwaBtn")?.classList.remove("hidden");
+});
+async function installPwa() {
+  if (!deferredPwaPrompt) return;
+  deferredPwaPrompt.prompt();
+  await deferredPwaPrompt.userChoice;
+  deferredPwaPrompt = null;
+  document.getElementById("installPwaBtn")?.classList.add("hidden");
+}
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
 
 (function boot() {
   const db = getDb();

@@ -236,7 +236,7 @@ fun DashboardScreen(state: UiState, strings: AppStrings) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Kesehatan & Insight Keuangan",
+                        text = strings.financialHealth,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -267,7 +267,7 @@ fun DashboardScreen(state: UiState, strings: AppStrings) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Rata-rata keluar/hari aktif:",
+                        text = strings.avgDailyExpense,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -369,7 +369,7 @@ fun DashboardScreen(state: UiState, strings: AppStrings) {
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Transaksi Terbaru",
+                        text = strings.recentTransactions,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )

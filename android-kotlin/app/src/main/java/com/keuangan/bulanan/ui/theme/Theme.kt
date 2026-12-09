@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF18181B),
@@ -68,28 +69,34 @@ fun parseHexColorOrNull(hex: String): Color? {
 
 private fun buildTypography(fontFamilyKey: String): Typography {
     val family = when (fontFamilyKey) {
+        "arial" -> FontFamily(android.graphics.Typeface.create("arial", android.graphics.Typeface.NORMAL))
+        "aptos" -> FontFamily(android.graphics.Typeface.create("aptos", android.graphics.Typeface.NORMAL))
         "sans" -> FontFamily.SansSerif
         "serif" -> FontFamily.Serif
         "mono" -> FontFamily.Monospace
         else -> FontFamily.Default
     }
+    val extraSpacing = when (fontFamilyKey) {
+        "aptos" -> 0.2.sp
+        else -> 0.sp
+    }
     val base = Typography()
     return Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = family),
-        displayMedium = base.displayMedium.copy(fontFamily = family),
-        displaySmall = base.displaySmall.copy(fontFamily = family),
-        headlineLarge = base.headlineLarge.copy(fontFamily = family),
-        headlineMedium = base.headlineMedium.copy(fontFamily = family),
-        headlineSmall = base.headlineSmall.copy(fontFamily = family),
-        titleLarge = base.titleLarge.copy(fontFamily = family),
-        titleMedium = base.titleMedium.copy(fontFamily = family),
-        titleSmall = base.titleSmall.copy(fontFamily = family),
-        bodyLarge = base.bodyLarge.copy(fontFamily = family),
-        bodyMedium = base.bodyMedium.copy(fontFamily = family),
-        bodySmall = base.bodySmall.copy(fontFamily = family),
-        labelLarge = base.labelLarge.copy(fontFamily = family),
-        labelMedium = base.labelMedium.copy(fontFamily = family),
-        labelSmall = base.labelSmall.copy(fontFamily = family)
+        displayLarge = base.displayLarge.copy(fontFamily = family, letterSpacing = extraSpacing),
+        displayMedium = base.displayMedium.copy(fontFamily = family, letterSpacing = extraSpacing),
+        displaySmall = base.displaySmall.copy(fontFamily = family, letterSpacing = extraSpacing),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family, letterSpacing = extraSpacing),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family, letterSpacing = extraSpacing),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family, letterSpacing = extraSpacing),
+        titleLarge = base.titleLarge.copy(fontFamily = family, letterSpacing = extraSpacing),
+        titleMedium = base.titleMedium.copy(fontFamily = family, letterSpacing = extraSpacing),
+        titleSmall = base.titleSmall.copy(fontFamily = family, letterSpacing = extraSpacing),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family, letterSpacing = extraSpacing),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family, letterSpacing = extraSpacing),
+        bodySmall = base.bodySmall.copy(fontFamily = family, letterSpacing = extraSpacing),
+        labelLarge = base.labelLarge.copy(fontFamily = family, letterSpacing = extraSpacing),
+        labelMedium = base.labelMedium.copy(fontFamily = family, letterSpacing = extraSpacing),
+        labelSmall = base.labelSmall.copy(fontFamily = family, letterSpacing = extraSpacing)
     )
 }
 

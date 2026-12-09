@@ -416,6 +416,7 @@ private fun MainLoggedInContent(
                 )
                 2 -> PlanningScreen(
                     plans = state.plans,
+                    strings = strings,
                     onAddPlan = vm::addPlan,
                     onUpdatePlan = vm::updatePlan,
                     onMarkPurchased = vm::markPlanPurchased,

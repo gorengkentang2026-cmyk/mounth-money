@@ -24,12 +24,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.data.model.PurchasePlanDto
 import com.keuangan.bulanan.ui.components.ThousandSeparatorVisualTransformation
+import com.keuangan.bulanan.ui.theme.AppStrings
 import com.keuangan.bulanan.viewmodel.formatRupiah
 import kotlin.math.roundToInt
 
 @Composable
 fun PlanningScreen(
     plans: List<PurchasePlanDto>,
+    strings: AppStrings,
     onAddPlan: (itemName: String, price: Double, priority: String) -> Unit,
     onUpdatePlan: (planId: Int, itemName: String, price: Double, priority: String, status: String) -> Unit,
     onMarkPurchased: (Int) -> Unit,
@@ -61,7 +63,7 @@ fun PlanningScreen(
                     showAddDialog = true
                 },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Tambah Planning") }
+                text = { Text(strings.addPlan) }
             )
         }
     ) { padding ->
@@ -83,7 +85,7 @@ fun PlanningScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Menunggu (${waitingPlans.size})", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB45309))
+                        Text("${strings.waitingStatus} (${waitingPlans.size})", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB45309))
                         Text(formatRupiah(waitingTotal), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
                     }
                 }
@@ -93,7 +95,7 @@ fun PlanningScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Sudah Dibeli (${purchasedPlans.size})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF15803D))
+                        Text("${strings.purchasedStatus} (${purchasedPlans.size})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF15803D))
                         Text(formatRupiah(purchasedTotal), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
                     }
                 }
@@ -103,7 +105,7 @@ fun PlanningScreen(
             Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Progress Realisasi", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(strings.realizationProgress, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Text("${(progress * 100).roundToInt()}% (${purchasedPlans.size}/${plans.size})", style = MaterialTheme.typography.labelSmall)
                     }
                     LinearProgressIndicator(
@@ -123,17 +125,17 @@ fun PlanningScreen(
                 FilterChip(
                     selected = statusFilter == "all",
                     onClick = { statusFilter = "all" },
-                    label = { Text("Semua (${plans.size})") }
+                    label = { Text("${strings.allFilter} (${plans.size})") }
                 )
                 FilterChip(
                     selected = statusFilter == "planned",
                     onClick = { statusFilter = "planned" },
-                    label = { Text("Menunggu") }
+                    label = { Text(strings.waitingStatus) }
                 )
                 FilterChip(
                     selected = statusFilter == "purchased",
                     onClick = { statusFilter = "purchased" },
-                    label = { Text("Sudah Dibeli") }
+                    label = { Text(strings.purchasedStatus) }
                 )
             }
 
