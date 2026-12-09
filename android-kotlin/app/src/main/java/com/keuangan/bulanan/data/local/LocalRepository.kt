@@ -253,6 +253,36 @@ class LocalRepository(context: Context) {
         return list
     }
 
+    fun getAllPlans(userId: Int): List<PurchasePlanDto> {
+        val list = mutableListOf<PurchasePlanDto>()
+        dbHelper.readableDatabase.rawQuery(
+            """
+            SELECT id, item_name, estimated_price, target_month, priority, status, notes
+            FROM purchase_plans
+            WHERE user_id = ?
+            ORDER BY target_month DESC,
+                     CASE status WHEN 'planned' THEN 0 WHEN 'purchased' THEN 1 ELSE 2 END,
+                     id DESC
+            """.trimIndent(),
+            arrayOf(userId.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    PurchasePlanDto(
+                        id = c.getInt(0),
+                        itemName = c.getString(1),
+                        estimatedPrice = c.getDouble(2),
+                        targetMonth = c.getString(3),
+                        priority = c.getString(4),
+                        status = c.getString(5),
+                        notes = c.getString(6) ?: ""
+                    )
+                )
+            }
+        }
+        return list
+    }
+
     fun addTransaction(userId: Int, type: String, title: String, category: String, amount: Double, date: String, notes: String = "") {
         val cv = ContentValues().apply {
             put("user_id", userId)
@@ -322,6 +352,36 @@ class LocalRepository(context: Context) {
                      id DESC
             """.trimIndent(),
             arrayOf(userId.toString(), month)
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    PurchasePlanDto(
+                        id = c.getInt(0),
+                        itemName = c.getString(1),
+                        estimatedPrice = c.getDouble(2),
+                        targetMonth = c.getString(3),
+                        priority = c.getString(4),
+                        status = c.getString(5),
+                        notes = c.getString(6) ?: ""
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun getAllPlans(userId: Int): List<PurchasePlanDto> {
+        val list = mutableListOf<PurchasePlanDto>()
+        dbHelper.readableDatabase.rawQuery(
+            """
+            SELECT id, item_name, estimated_price, target_month, priority, status, notes
+            FROM purchase_plans
+            WHERE user_id = ?
+            ORDER BY target_month DESC,
+                     CASE status WHEN 'planned' THEN 0 WHEN 'purchased' THEN 1 ELSE 2 END,
+                     id DESC
+            """.trimIndent(),
+            arrayOf(userId.toString())
         ).use { c ->
             while (c.moveToNext()) {
                 list.add(

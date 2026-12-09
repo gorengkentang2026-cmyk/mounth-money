@@ -1,6 +1,9 @@
 package com.keuangan.bulanan.ui.screens
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Matrix
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -29,7 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.BuildConfig
@@ -39,6 +46,8 @@ import com.keuangan.bulanan.ui.theme.AppStrings
 import com.keuangan.bulanan.ui.theme.parseHexColorOrNull
 import com.keuangan.bulanan.viewmodel.formatRupiah
 import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
 
 @Composable
 fun HistoryExportScreen(
@@ -80,13 +89,18 @@ fun HistoryExportScreen(
     var showSaveProfileConfirm by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
     var showResetHistoryConfirm by remember { mutableStateOf(false) }
+    var pendingCropBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val context = LocalContext.current
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            pickedPhotoUri = uri
-            onUpdateProfile(nameInput.ifBlank { user?.name ?: "Pengguna" }, uri)
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()?.let { bmp ->
+                pendingCropBitmap = bmp
+            }
         }
     }
 
@@ -109,9 +123,9 @@ fun HistoryExportScreen(
         } else null
     }
 
-    val bgPresets = listOf("#F4F4F5", "#FFFFFF", "#09090B", "#18181B", "#0B1A3B", "#EFF6FF", "#ECFDF5", "#FEFCE8")
-    val accentPresets = listOf("#18181B", "#F4F4F5", "#2563EB", "#0284C7", "#16A34A", "#D97706", "#DC2626", "#52525B")
-    val textPresets = listOf("#09090B", "#334155", "#FAFAFA", "#0284C7", "#166534", "#92400E", "#991B1B")
+    val bgPresets = listOf("#F4F4F5", "#FFFFFF", "#E0F2FE", "#E7F3E8", "#FCE7F3", "#F3E8FF", "#EFEBE9", "#09090B", "#18181B", "#0B1A3B", "#FEFCE8")
+    val accentPresets = listOf("#18181B", "#F4F4F5", "#38BDF8", "#65A30D", "#DB2777", "#9333EA", "#795548", "#2563EB", "#0284C7", "#16A34A", "#D97706", "#DC2626")
+    val textPresets = listOf("#09090B", "#334155", "#1A2E05", "#500724", "#3B0764", "#3E2723", "#FAFAFA", "#0284C7", "#166534")
 
     LazyColumn(
         modifier = Modifier
@@ -246,8 +260,12 @@ fun HistoryExportScreen(
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val quickThemes = listOf(
                                 Triple("Monokrom", "#F4F4F5", "#18181B" to "#09090B"),
-                                Triple("Ocean", "#EFF6FF", "#0284C7" to "#0F172A"),
-                                Triple("Forest", "#ECFDF5", "#16A34A" to "#064E3B"),
+                                Triple("Biru Pastel", "#E0F2FE", "#0284C7" to "#0F172A"),
+                                Triple("Matcha", "#E7F3E8", "#4D7C0F" to "#1A2E05"),
+                                Triple("Pink Pastel", "#FCE7F3", "#DB2777" to "#500724"),
+                                Triple("Ungu Pastel", "#F3E8FF", "#9333EA" to "#3B0764"),
+                                Triple("Coklat", "#EFEBE9", "#795548" to "#3E2723"),
+                                Triple("Ocean", "#EFF6FF", "#2563EB" to "#0F172A"),
                                 Triple("Krem", "#FEFCE8", "#D97706" to "#451A03"),
                                 Triple("Midnight", "#0B1A3B", "#38BDF8" to "#F8FAFC")
                             )
@@ -575,6 +593,91 @@ fun HistoryExportScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showResetHistoryConfirm = false }) { Text(strings.cancel) }
+            }
+        )
+    }
+
+    val cropBmp = pendingCropBitmap
+    if (cropBmp != null) {
+        var zoom by remember(cropBmp) { mutableFloatStateOf(1f) }
+        var offsetX by remember(cropBmp) { mutableFloatStateOf(0f) }
+        var offsetY by remember(cropBmp) { mutableFloatStateOf(0f) }
+
+        AlertDialog(
+            onDismissRequest = { pendingCropBitmap = null },
+            title = { Text("Sesuaikan Foto Profil") },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Geser foto & atur zoom agar pas di dalam lingkaran",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(210.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black)
+                            .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                            .pointerInput(cropBmp) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    offsetX = (offsetX + dragAmount.x).coerceIn(-260f, 260f)
+                                    offsetY = (offsetY + dragAmount.y).coerceIn(-260f, 260f)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            bitmap = cropBmp.asImageBitmap(),
+                            contentDescription = "Preview Crop",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = zoom,
+                                    scaleY = zoom,
+                                    translationX = offsetX,
+                                    translationY = offsetY
+                                )
+                        )
+                    }
+                    Text("Zoom: ${"%.1f".format(zoom)}x", style = MaterialTheme.typography.labelMedium)
+                    Slider(
+                        value = zoom,
+                        onValueChange = { zoom = it },
+                        valueRange = 1f..3f,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val outSize = 512
+                    val resultBmp = Bitmap.createBitmap(outSize, outSize, Bitmap.Config.ARGB_8888)
+                    val cvs = AndroidCanvas(resultBmp)
+                    val baseScale = max(outSize.toFloat() / cropBmp.width, outSize.toFloat() / cropBmp.height)
+                    val totalScale = baseScale * zoom
+                    val matrix = Matrix().apply {
+                        postTranslate(-cropBmp.width / 2f, -cropBmp.height / 2f)
+                        postScale(totalScale, totalScale)
+                        postTranslate(outSize / 2f + offsetX * (outSize / 600f), outSize / 2f + offsetY * (outSize / 600f))
+                    }
+                    cvs.drawBitmap(cropBmp, matrix, null)
+                    val tmpFile = File(context.cacheDir, "cropped_avatar_${System.currentTimeMillis()}.jpg")
+                    FileOutputStream(tmpFile).use { out ->
+                        resultBmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                    }
+                    val croppedUri = Uri.fromFile(tmpFile)
+                    pickedPhotoUri = croppedUri
+                    pendingCropBitmap = null
+                    onUpdateProfile(nameInput.ifBlank { user?.name ?: "Pengguna" }, croppedUri)
+                }) { Text("Gunakan Foto Ini") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCropBitmap = null }) { Text(strings.cancel) }
             }
         )
     }

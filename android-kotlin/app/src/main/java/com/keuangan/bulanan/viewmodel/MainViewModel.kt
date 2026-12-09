@@ -458,17 +458,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val periodLabel = "${_uiState.value.startDate}_sd_${_uiState.value.endDate}"
         val summary = _uiState.value.summary ?: return
         val txs = _uiState.value.transactions
-        val plans = _uiState.value.plans
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             runCatching {
                 val ctx = getApplication<Application>()
                 withContext(Dispatchers.IO) {
+                    val exportTxs = if (txs.isNotEmpty()) txs else repo.getTransactionsByRange(user.id, _uiState.value.startDate, _uiState.value.endDate)
+                    val exportPlans = _uiState.value.plans.ifEmpty { repo.getAllPlans(user.id) }
                     if (isExcel) {
-                        LocalExportService.exportExcel(ctx, user, periodLabel, summary, txs, plans)
+                        LocalExportService.exportExcel(ctx, user, periodLabel, summary, exportTxs, exportPlans)
                     } else {
-                        LocalExportService.exportPdf(ctx, user, periodLabel, summary, txs, plans)
+                        LocalExportService.exportPdf(ctx, user, periodLabel, summary, exportTxs, exportPlans)
                     }
                 }
             }.onSuccess { file ->

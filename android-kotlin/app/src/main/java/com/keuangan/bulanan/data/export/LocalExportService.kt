@@ -61,46 +61,50 @@ object LocalExportService {
         val whiteTitle = Paint().apply {
             color = Color.WHITE
             textSize = 15f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
         }
         val whiteSub = Paint().apply {
             color = Color.parseColor("#CBD5E1")
             textSize = 9.5f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         }
         val hdrWhite = Paint().apply {
             color = Color.WHITE
             textSize = 9.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
         }
         val hdrWhiteRight = Paint().apply {
             color = Color.WHITE
             textSize = 9.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             textAlign = Paint.Align.RIGHT
         }
         val boldDark = Paint().apply {
             color = Color.parseColor("#0F172A")
             textSize = 9.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
         }
         val boldDarkRight = Paint().apply {
             color = Color.parseColor("#0F172A")
             textSize = 9.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             textAlign = Paint.Align.RIGHT
         }
         val bodyPaint = Paint().apply {
             color = Color.parseColor("#334155")
             textSize = 9f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         }
         val bodyRight = Paint().apply {
             color = Color.parseColor("#0F172A")
             textSize = 9f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
             textAlign = Paint.Align.RIGHT
         }
         val mutedPaint = Paint().apply {
             color = Color.parseColor("#64748B")
             textSize = 8.5f
+            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         }
 
         fun drawFooter() {
@@ -149,7 +153,7 @@ object LocalExportService {
             val valPaint = Paint().apply {
                 color = Color.parseColor(colorHex)
                 textSize = 10f
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             }
             canvas.drawText(valStr, cx + 8f, y + 33f, valPaint)
         }
@@ -309,8 +313,8 @@ object LocalExportService {
 
         // Sheet 1: Ringkasan Eksekutif
         val sheet1Rows = listOf(
-            listOf(ExcelCell("FINANSIALKU - LAPORAN KEUANGAN LENGKAP", 1)),
-            listOf(ExcelCell("Periode: $month", 0), ExcelCell("Pengguna: ${user.name} (${user.email})", 0)),
+            listOf(ExcelCell("FINANSIALKU - LAPORAN KEUANGAN LENGKAP", 1), ExcelCell("", 1), ExcelCell("", 1)),
+            listOf(ExcelCell("Periode: $month", 0), ExcelCell("Pengguna: ${user.name} (${user.email})", 0), ExcelCell("", 0)),
             listOf(ExcelCell("", 0)),
             listOf(ExcelCell("Indikator Keuangan", 2), ExcelCell("Nilai / Nominal (Rp)", 2), ExcelCell("Keterangan", 2)),
             listOf(ExcelCell("Saldo Keseluruhan", 8), ExcelCell(summary.totalBalance, 6), ExcelCell("Akumulasi seluruh periode", 7)),
@@ -326,58 +330,68 @@ object LocalExportService {
         // Sheet 2: Pemasukan & Pengeluaran (Dipisah Rinci)
         val sheet2Rows = mutableListOf<List<ExcelCell>>()
         sheet2Rows.add(listOf(ExcelCell("A. RINCIAN PEMASUKAN (PENDAPATAN)", 3), ExcelCell("", 3), ExcelCell("", 3), ExcelCell("", 3), ExcelCell("", 3), ExcelCell("", 3)))
-        sheet2Rows.add(listOf(ExcelCell("No", 3), ExcelCell("Tanggal", 3), ExcelCell("Judul", 3), ExcelCell("Kategori", 3), ExcelCell("Nominal (Rp)", 3), ExcelCell("Catatan", 3)))
+        sheet2Rows.add(listOf(ExcelCell("No", 3), ExcelCell("Tanggal", 3), ExcelCell("Kategori", 3), ExcelCell("Keterangan / Judul", 3), ExcelCell("Nominal (Rp)", 3), ExcelCell("Catatan", 3)))
         if (incomes.isEmpty()) {
-            sheet2Rows.add(listOf(ExcelCell("-", 7), ExcelCell("-", 7), ExcelCell("Belum ada pemasukan", 7), ExcelCell("-", 7), ExcelCell(0, 5), ExcelCell("", 7)))
+            sheet2Rows.add(listOf(ExcelCell("-", 7), ExcelCell("-", 7), ExcelCell("-", 7), ExcelCell("Belum ada pemasukan pada periode ini", 7), ExcelCell(0, 5), ExcelCell("", 7)))
         } else {
             incomes.forEachIndexed { idx, tx ->
-                sheet2Rows.add(listOf(ExcelCell(idx + 1, 7), ExcelCell(tx.txDate, 7), ExcelCell(tx.title, 7), ExcelCell(tx.category, 7), ExcelCell(tx.amount, 5), ExcelCell(tx.notes, 7)))
+                sheet2Rows.add(listOf(ExcelCell(idx + 1, 7), ExcelCell(tx.txDate, 7), ExcelCell(tx.category, 7), ExcelCell(tx.title, 7), ExcelCell(tx.amount, 5), ExcelCell(tx.notes, 7)))
             }
         }
-        sheet2Rows.add(listOf(ExcelCell("", 8), ExcelCell("", 8), ExcelCell("TOTAL PEMASUKAN", 8), ExcelCell("", 8), ExcelCell(summary.monthIncome, 6), ExcelCell("", 8)))
+        sheet2Rows.add(listOf(ExcelCell("", 8), ExcelCell("", 8), ExcelCell("", 8), ExcelCell("TOTAL PEMASUKAN", 8), ExcelCell(summary.monthIncome, 6), ExcelCell("", 8)))
         sheet2Rows.add(listOf(ExcelCell("", 0)))
 
         sheet2Rows.add(listOf(ExcelCell("B. RINCIAN PENGELUARAN (BIAYA)", 4), ExcelCell("", 4), ExcelCell("", 4), ExcelCell("", 4), ExcelCell("", 4), ExcelCell("", 4)))
-        sheet2Rows.add(listOf(ExcelCell("No", 4), ExcelCell("Tanggal", 4), ExcelCell("Judul", 4), ExcelCell("Kategori", 4), ExcelCell("Nominal (Rp)", 4), ExcelCell("Catatan", 4)))
+        sheet2Rows.add(listOf(ExcelCell("No", 4), ExcelCell("Tanggal", 4), ExcelCell("Kategori", 4), ExcelCell("Keterangan / Judul", 4), ExcelCell("Nominal (Rp)", 4), ExcelCell("Catatan", 4)))
         if (expenses.isEmpty()) {
-            sheet2Rows.add(listOf(ExcelCell("-", 7), ExcelCell("-", 7), ExcelCell("Belum ada pengeluaran", 7), ExcelCell("-", 7), ExcelCell(0, 5), ExcelCell("", 7)))
+            sheet2Rows.add(listOf(ExcelCell("-", 7), ExcelCell("-", 7), ExcelCell("-", 7), ExcelCell("Belum ada pengeluaran pada periode ini", 7), ExcelCell(0, 5), ExcelCell("", 7)))
         } else {
             expenses.forEachIndexed { idx, tx ->
-                sheet2Rows.add(listOf(ExcelCell(idx + 1, 7), ExcelCell(tx.txDate, 7), ExcelCell(tx.title, 7), ExcelCell(tx.category, 7), ExcelCell(tx.amount, 5), ExcelCell(tx.notes, 7)))
+                sheet2Rows.add(listOf(ExcelCell(idx + 1, 7), ExcelCell(tx.txDate, 7), ExcelCell(tx.category, 7), ExcelCell(tx.title, 7), ExcelCell(tx.amount, 5), ExcelCell(tx.notes, 7)))
             }
         }
-        sheet2Rows.add(listOf(ExcelCell("", 8), ExcelCell("", 8), ExcelCell("TOTAL PENGELUARAN", 8), ExcelCell("", 8), ExcelCell(summary.monthExpense, 6), ExcelCell("", 8)))
+        sheet2Rows.add(listOf(ExcelCell("", 8), ExcelCell("", 8), ExcelCell("", 8), ExcelCell("TOTAL PENGELUARAN", 8), ExcelCell(summary.monthExpense, 6), ExcelCell("", 8)))
         sheet2Rows.add(listOf(ExcelCell("", 0)))
-        sheet2Rows.add(listOf(ExcelCell("", 8), ExcelCell("", 8), ExcelCell("SELISIH BERSIH (MASUK - KELUAR)", 8), ExcelCell("", 8), ExcelCell(summary.monthNet, 6), ExcelCell("", 8)))
+        sheet2Rows.add(listOf(ExcelCell("", 8), ExcelCell("", 8), ExcelCell("", 8), ExcelCell("SELISIH BERSIH (MASUK - KELUAR)", 8), ExcelCell(summary.monthNet, 6), ExcelCell("", 8)))
 
         // Sheet 3: Rekap Kategori
         val sheet3Rows = mutableListOf<List<ExcelCell>>()
+        sheet3Rows.add(listOf(ExcelCell("REKAP TRANSAKSI PER KATEGORI ($month)", 1), ExcelCell("", 1), ExcelCell("", 1), ExcelCell("", 1), ExcelCell("", 1)))
         sheet3Rows.add(listOf(ExcelCell("Tipe", 2), ExcelCell("Kategori", 2), ExcelCell("Jumlah Transaksi", 2), ExcelCell("Total Nominal (Rp)", 2), ExcelCell("Porsi (%)", 2)))
         val catGroups = transactions.groupBy { it.type to it.category }
             .entries.sortedByDescending { e -> e.value.sumOf { it.amount } }
-        catGroups.forEach { (key, list) ->
-            val (t, cat) = key
-            val sumCat = list.sumOf { it.amount }
-            val base = if (t == "income") summary.monthIncome else summary.monthExpense
-            val pct = if (base > 0) (sumCat / base) * 100.0 else 0.0
-            sheet3Rows.add(
-                listOf(
-                    ExcelCell(if (t == "income") "Pemasukan" else "Pengeluaran", 7),
-                    ExcelCell(cat, 7),
-                    ExcelCell(list.size, 7),
-                    ExcelCell(sumCat, 5),
-                    ExcelCell("${"%.1f".format(pct)}%", 7)
+        if (catGroups.isEmpty()) {
+            sheet3Rows.add(listOf(ExcelCell("-", 7), ExcelCell("Belum ada transaksi pada periode ini", 7), ExcelCell(0, 7), ExcelCell(0, 5), ExcelCell("0%", 7)))
+        } else {
+            catGroups.forEach { (key, list) ->
+                val (t, cat) = key
+                val sumCat = list.sumOf { it.amount }
+                val base = if (t == "income") summary.monthIncome else summary.monthExpense
+                val pct = if (base > 0) (sumCat / base) * 100.0 else 0.0
+                sheet3Rows.add(
+                    listOf(
+                        ExcelCell(if (t == "income") "Pemasukan" else "Pengeluaran", 7),
+                        ExcelCell(cat, 7),
+                        ExcelCell(list.size, 7),
+                        ExcelCell(sumCat, 5),
+                        ExcelCell("${"%.1f".format(pct)}%", 7)
+                    )
                 )
-            )
+            }
         }
 
         // Sheet 4: Planning Pembelian
         val sheet4Rows = mutableListOf<List<ExcelCell>>()
+        sheet4Rows.add(listOf(ExcelCell("DAFTAR PLANNING PEMBELIAN", 1), ExcelCell("", 1), ExcelCell("", 1), ExcelCell("", 1), ExcelCell("", 1), ExcelCell("", 1)))
         sheet4Rows.add(listOf(ExcelCell("No", 2), ExcelCell("Nama Barang", 2), ExcelCell("Estimasi Harga (Rp)", 2), ExcelCell("Bulan Target", 2), ExcelCell("Prioritas", 2), ExcelCell("Status", 2)))
-        plans.forEachIndexed { idx, p ->
-            val prio = when (p.priority) { "high" -> "Tinggi"; "low" -> "Rendah"; else -> "Sedang" }
-            val st = if (p.status == "purchased") "Sudah Dibeli" else "Menunggu"
-            sheet4Rows.add(listOf(ExcelCell(idx + 1, 7), ExcelCell(p.itemName, 7), ExcelCell(p.estimatedPrice, 5), ExcelCell(p.targetMonth, 7), ExcelCell(prio, 7), ExcelCell(st, 7)))
+        if (plans.isEmpty()) {
+            sheet4Rows.add(listOf(ExcelCell("-", 7), ExcelCell("Belum ada planning pembelian", 7), ExcelCell(0, 5), ExcelCell("-", 7), ExcelCell("-", 7), ExcelCell("-", 7)))
+        } else {
+            plans.forEachIndexed { idx, p ->
+                val prio = when (p.priority) { "high" -> "Tinggi"; "low" -> "Rendah"; else -> "Sedang" }
+                val st = if (p.status == "purchased") "Sudah Dibeli" else "Menunggu"
+                sheet4Rows.add(listOf(ExcelCell(idx + 1, 7), ExcelCell(p.itemName, 7), ExcelCell(p.estimatedPrice, 5), ExcelCell(p.targetMonth, 7), ExcelCell(prio, 7), ExcelCell(st, 7)))
+            }
         }
         sheet4Rows.add(listOf(ExcelCell("", 8), ExcelCell("TOTAL MENUNGGU", 8), ExcelCell(waitingPlans.sumOf { it.estimatedPrice }, 6), ExcelCell("", 8), ExcelCell("", 8), ExcelCell("${waitingPlans.size} item", 8)))
         sheet4Rows.add(listOf(ExcelCell("", 8), ExcelCell("TOTAL SUDAH DIBELI", 8), ExcelCell(boughtPlans.sumOf { it.estimatedPrice }, 6), ExcelCell("", 8), ExcelCell("", 8), ExcelCell("${boughtPlans.size} item", 8)))
@@ -440,10 +454,10 @@ object LocalExportService {
     private fun buildStylesXml(): String = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <fonts count="4">
-    <font><sz val="11"/><name val="Calibri"/></font>
-    <font><b/><sz val="13"/><color rgb="FF1E3A8A"/><name val="Calibri"/></font>
-    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
-    <font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>
+    <font><sz val="11"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="13"/><color rgb="FF1E3A8A"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Times New Roman"/></font>
   </fonts>
   <fills count="6">
     <fill><patternFill patternType="none"/></fill>
@@ -459,15 +473,15 @@ object LocalExportService {
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
   <cellXfs count="9">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
-    <xf numFmtId="3" fontId="3" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
-    <xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="3" fontId="3" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
   </cellXfs>
 </styleSheet>"""
 
@@ -488,7 +502,7 @@ object LocalExportService {
         sb.append("""</cols><sheetData>""")
         rows.forEachIndexed { rIdx, row ->
             val rNum = rIdx + 1
-            sb.append("""<row r="$rNum">""")
+            sb.append("""<row r="$rNum" ht="22" customHeight="1">""")
             row.forEachIndexed { cIdx, cell ->
                 val colRef = ('A' + cIdx).toString() + rNum
                 val v = cell.value

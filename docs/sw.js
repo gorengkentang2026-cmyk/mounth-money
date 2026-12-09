@@ -1,4 +1,4 @@
-const CACHE_NAME = "finansialku-pwa-v3.2";
+const CACHE_NAME = "finansialku-pwa-v3.5";
 const ASSETS = [
   "./",
   "./index.html",

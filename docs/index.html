@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v3.2 - Web App</title>
+  <title>Finansialku v3.5 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
@@ -67,7 +67,7 @@
 <div class="container">
   <div class="topbar">
     <div>
-      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v3.2</small></h2>
+      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v3.5</small></h2>
       <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
     </div>
     <div class="row">
@@ -96,6 +96,23 @@
       <div class="row" style="justify-content:flex-end;">
         <button onclick="closePeriodModal()" id="btnCancelModal">Batal</button>
         <button class="primary" onclick="applyPeriodModal()" id="btnApplyModal">Terapkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Adjust Modal -->
+  <div id="photoAdjustModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="text-align:center;">
+      <h3 style="margin-top:0">Sesuaikan Foto Profil</h3>
+      <canvas id="photoCropCanvas" width="220" height="220" style="border-radius:50%;border:3px solid var(--primary);background:#000;"></canvas>
+      <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0;text-align:left;">
+        <label style="font-size:12px;">Zoom: <input type="range" id="cropZoom" min="1" max="3" step="0.05" value="1" oninput="drawCropPreview()" /></label>
+        <label style="font-size:12px;">Geser Kiri/Kanan: <input type="range" id="cropX" min="-120" max="120" step="2" value="0" oninput="drawCropPreview()" /></label>
+        <label style="font-size:12px;">Geser Atas/Bawah: <input type="range" id="cropY" min="-120" max="120" step="2" value="0" oninput="drawCropPreview()" /></label>
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <button onclick="document.getElementById('photoAdjustModal').classList.add('hidden')">Batal</button>
+        <button class="primary" onclick="saveCroppedWebPhoto()">Gunakan Foto Ini</button>
       </div>
     </div>
   </div>
@@ -243,6 +260,14 @@
           <label>Background: <input type="color" id="bgColorPicker" value="#f4f4f5" onchange="applyCustomWebColors()" /></label>
           <label>Aksen/Tombol: <input type="color" id="accentColorPicker" value="#18181b" onchange="applyCustomWebColors()" /></label>
           <label>Warna Font: <input type="color" id="textColorPicker" value="#09090b" onchange="applyCustomWebColors()" /></label>
+          <button onclick="resetWebColors()">Reset Warna</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button onclick="applyQuickWebTheme('#e0f2fe','#0284c7','#0f172a')">Biru Pastel</button>
+          <button onclick="applyQuickWebTheme('#e7f3e8','#4d7c0f','#1a2e05')">Matcha</button>
+          <button onclick="applyQuickWebTheme('#fce7f3','#db2777','#500724')">Pink Pastel</button>
+          <button onclick="applyQuickWebTheme('#f3e8ff','#9333ea','#3b0764')">Ungu Pastel</button>
+          <button onclick="applyQuickWebTheme('#efebe9','#795548','#3e2723')">Coklat</button>
           <button onclick="resetWebColors()">Reset Warna</button>
         </div>
         <div class="row" style="margin-top:8px;">
@@ -500,16 +525,43 @@ function setChartMode(mode) {
   renderAll();
 }
 
+let pendingWebImg = null;
 function handlePhotoUpload(input) {
   const file = input.files?.[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    const db = getDb();
-    const u = db.users.find(x => x.email === currentUser.email);
-    if (u) { u.avatar = reader.result; saveDb(db); currentUser = u; updateAvatarUI(); }
+    const img = new Image();
+    img.onload = () => {
+      pendingWebImg = img;
+      document.getElementById("cropZoom").value = "1";
+      document.getElementById("cropX").value = "0";
+      document.getElementById("cropY").value = "0";
+      document.getElementById("photoAdjustModal").classList.remove("hidden");
+      drawCropPreview();
+    };
+    img.src = reader.result;
   };
   reader.readAsDataURL(file);
+}
+function drawCropPreview() {
+  if (!pendingWebImg) return;
+  const cvs = document.getElementById("photoCropCanvas");
+  const ctx = cvs.getContext("2d");
+  const z = Number(document.getElementById("cropZoom").value);
+  const ox = Number(document.getElementById("cropX").value);
+  const oy = Number(document.getElementById("cropY").value);
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  const baseScale = Math.max(cvs.width / pendingWebImg.width, cvs.height / pendingWebImg.height) * z;
+  const w = pendingWebImg.width * baseScale, h = pendingWebImg.height * baseScale;
+  ctx.drawImage(pendingWebImg, (cvs.width - w) / 2 + ox, (cvs.height - h) / 2 + oy, w, h);
+}
+function saveCroppedWebPhoto() {
+  const dataUrl = document.getElementById("photoCropCanvas").toDataURL("image/jpeg", 0.9);
+  const db = getDb();
+  const u = db.users.find(x => x.email === currentUser.email);
+  if (u) { u.avatar = dataUrl; saveDb(db); currentUser = u; updateAvatarUI(); }
+  document.getElementById("photoAdjustModal").classList.add("hidden");
 }
 
 function saveProfileWeb() {
@@ -537,6 +589,13 @@ function updateAvatarUI() {
     dashImg.style.display = "none";
     dashFallback.style.display = "flex";
   }
+}
+
+function applyQuickWebTheme(bg, acc, txt) {
+  document.getElementById("bgColorPicker").value = bg;
+  document.getElementById("accentColorPicker").value = acc;
+  document.getElementById("textColorPicker").value = txt;
+  applyCustomWebColors();
 }
 
 function applyCustomWebColors() {
@@ -850,6 +909,7 @@ function exportExcel() {
 function exportPdfSlip() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
+  doc.setFont("times", "normal");
   const db = getDb(), start = startPicker.value, end = endPicker.value;
   const txs = db.transactions.filter(t => t.email === currentUser.email && t.txDate >= start && t.txDate <= end);
   const incomes = txs.filter(t => t.type === "income");
