@@ -16,13 +16,17 @@ android {
         versionName = "3.5"
     }
 
+    val p12File = file("finansialku-signing.p12")
+
     signingConfigs {
-        create("finansialku") {
-            storeFile = file("finansialku-signing.p12")
-            storePassword = "finansialku_key"
-            keyAlias = "finansialku"
-            keyPassword = "finansialku_key"
-            storeType = "PKCS12"
+        if (p12File.exists()) {
+            create("finansialku") {
+                storeFile = p12File
+                storePassword = "finansialku_key"
+                keyAlias = "finansialku"
+                keyPassword = "finansialku_key"
+                storeType = "PKCS12"
+            }
         }
     }
 
@@ -33,10 +37,14 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("finansialku")
+            if (p12File.exists()) {
+                signingConfig = signingConfigs.getByName("finansialku")
+            }
         }
         release {
-            signingConfig = signingConfigs.getByName("finansialku")
+            if (p12File.exists()) {
+                signingConfig = signingConfigs.getByName("finansialku")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
