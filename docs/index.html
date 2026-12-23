@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v3.6 - Web App</title>
+  <title>Finansialku v3.7 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
@@ -67,9 +67,8 @@
 <div class="container">
   <div class="topbar">
     <div class="row">
-      <img src="logo.png" alt="Logo" style="width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--border);padding:2px;" />
+      <img src="logo.png" alt="Logo" style="width:46px;height:46px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--border);padding:3px;" />
       <div>
-        <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v3.6</small></h2>
         <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
       </div>
     </div>
@@ -127,7 +126,7 @@
       <h3 style="margin-top:0">Sesuaikan Foto Profil</h3>
       <canvas id="photoCropCanvas" width="220" height="220" style="border-radius:50%;border:3px solid var(--primary);background:#000;"></canvas>
       <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0;text-align:left;">
-        <label style="font-size:12px;">Zoom: <input type="range" id="cropZoom" min="1" max="3" step="0.05" value="1" oninput="drawCropPreview()" /></label>
+        <label style="font-size:12px;">Zoom: <input type="range" id="cropZoom" min="0.5" max="4" step="0.02" value="1" oninput="drawCropPreview()" /></label>
         <label style="font-size:12px;">Geser Kiri/Kanan: <input type="range" id="cropX" min="-120" max="120" step="2" value="0" oninput="drawCropPreview()" /></label>
         <label style="font-size:12px;">Geser Atas/Bawah: <input type="range" id="cropY" min="-120" max="120" step="2" value="0" oninput="drawCropPreview()" /></label>
       </div>

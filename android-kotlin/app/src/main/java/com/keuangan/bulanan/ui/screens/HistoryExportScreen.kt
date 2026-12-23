@@ -12,7 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keuangan.bulanan.BuildConfig
@@ -602,6 +603,8 @@ fun HistoryExportScreen(
         var zoom by remember(cropBmp) { mutableFloatStateOf(1f) }
         var offsetX by remember(cropBmp) { mutableFloatStateOf(0f) }
         var offsetY by remember(cropBmp) { mutableFloatStateOf(0f) }
+        val previewDp = 220.dp
+        val previewPx = with(LocalDensity.current) { previewDp.toPx() }
 
         AlertDialog(
             onDismissRequest = { pendingCropBitmap = null },
@@ -612,20 +615,21 @@ fun HistoryExportScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Geser foto & atur zoom agar pas di dalam lingkaran",
+                        "Cubit 2 jari atau geser untuk perbesar, perkecil & posisikan foto",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Box(
                         modifier = Modifier
-                            .size(210.dp)
+                            .size(previewDp)
                             .clip(CircleShape)
                             .background(Color.Black)
                             .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
                             .pointerInput(cropBmp) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    offsetX = (offsetX + dragAmount.x).coerceIn(-260f, 260f)
-                                    offsetY = (offsetY + dragAmount.y).coerceIn(-260f, 260f)
+                                detectTransformGestures { _, pan, gestureZoom, _ ->
+                                    zoom = (zoom * gestureZoom).coerceIn(0.5f, 4.0f)
+                                    val maxOffset = previewPx * 0.9f
+                                    offsetX = (offsetX + pan.x).coerceIn(-maxOffset, maxOffset)
+                                    offsetY = (offsetY + pan.y).coerceIn(-maxOffset, maxOffset)
                                 }
                             },
                         contentAlignment = Alignment.Center
@@ -633,7 +637,7 @@ fun HistoryExportScreen(
                         Image(
                             bitmap = cropBmp.asImageBitmap(),
                             contentDescription = "Preview Crop",
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer(
@@ -644,11 +648,22 @@ fun HistoryExportScreen(
                                 )
                         )
                     }
-                    Text("Zoom: ${"%.1f".format(zoom)}x", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Zoom: ${"%.2f".format(zoom)}x", style = MaterialTheme.typography.labelMedium)
+                        TextButton(onClick = {
+                            zoom = 1f
+                            offsetX = 0f
+                            offsetY = 0f
+                        }) { Text("Reset Posisi") }
+                    }
                     Slider(
                         value = zoom,
                         onValueChange = { zoom = it },
-                        valueRange = 1f..3f,
+                        valueRange = 0.5f..4.0f,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -658,17 +673,19 @@ fun HistoryExportScreen(
                     val outSize = 512
                     val resultBmp = Bitmap.createBitmap(outSize, outSize, Bitmap.Config.ARGB_8888)
                     val cvs = AndroidCanvas(resultBmp)
-                    val baseScale = max(outSize.toFloat() / cropBmp.width, outSize.toFloat() / cropBmp.height)
-                    val totalScale = baseScale * zoom
+                    cvs.drawColor(android.graphics.Color.BLACK)
+                    val fitScale = kotlin.math.min(outSize.toFloat() / cropBmp.width, outSize.toFloat() / cropBmp.height)
+                    val totalScale = fitScale * zoom
+                    val ratio = outSize.toFloat() / previewPx.coerceAtLeast(1f)
                     val matrix = Matrix().apply {
                         postTranslate(-cropBmp.width / 2f, -cropBmp.height / 2f)
                         postScale(totalScale, totalScale)
-                        postTranslate(outSize / 2f + offsetX * (outSize / 600f), outSize / 2f + offsetY * (outSize / 600f))
+                        postTranslate(outSize / 2f + offsetX * ratio, outSize / 2f + offsetY * ratio)
                     }
-                    cvs.drawBitmap(cropBmp, matrix, null)
+                    cvs.drawBitmap(cropBmp, matrix, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
                     val tmpFile = File(context.cacheDir, "cropped_avatar_${System.currentTimeMillis()}.jpg")
                     FileOutputStream(tmpFile).use { out ->
-                        resultBmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        resultBmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
                     }
                     val croppedUri = Uri.fromFile(tmpFile)
                     pickedPhotoUri = croppedUri

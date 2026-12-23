@@ -390,19 +390,19 @@ private fun KeuanganTopBar(
 ) {
     TopAppBar(
         title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.size(44.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.finansialku_logo),
-                    contentDescription = "Logo",
-                    contentScale = ContentScale.Crop,
+                    contentDescription = "Logo Finansialku",
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .fillMaxSize()
+                        .padding(3.dp)
                 )
-                Text("Finansialku")
             }
         },
         actions = {
