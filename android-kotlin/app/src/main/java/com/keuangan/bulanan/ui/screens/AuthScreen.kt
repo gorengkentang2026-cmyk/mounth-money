@@ -1,24 +1,22 @@
 package com.keuangan.bulanan.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.keuangan.bulanan.R
 import com.keuangan.bulanan.ui.theme.AppStrings
 
 @Composable
@@ -64,41 +62,22 @@ fun AuthScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Attractive Money & Wallet Emblem
-        Box(
-            modifier = Modifier.size(96.dp),
-            contentAlignment = Alignment.Center
+        // Official Finansialku Logo
+        Surface(
+            modifier = Modifier.size(116.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White,
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+            shadowElevation = 4.dp
         ) {
-            Surface(
-                modifier = Modifier.size(86.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                border = BorderStroke(3.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.AccountBalanceWallet,
-                        contentDescription = "Finansialku",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(44.dp)
-                    )
-                }
-            }
-            Box(
+            Image(
+                painter = painterResource(id = R.drawable.finansialku_logo),
+                contentDescription = "Logo Finansialku",
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF59E0B)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MonetizationOn,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+                    .fillMaxSize()
+                    .padding(8.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))

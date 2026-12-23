@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v3.5 - Web App</title>
+  <title>Finansialku v3.6 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
@@ -66,9 +66,12 @@
 <body>
 <div class="container">
   <div class="topbar">
-    <div>
-      <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v3.5</small></h2>
-      <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
+    <div class="row">
+      <img src="logo.png" alt="Logo" style="width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--border);padding:2px;" />
+      <div>
+        <h2 style="margin:0">Finansialku <small style="font-size:13px;color:var(--muted)">v3.6</small></h2>
+        <small id="userLabel" style="color:var(--muted)">Belum masuk</small>
+      </div>
     </div>
     <div class="row">
       <button id="installPwaBtn" class="primary hidden" onclick="installPwa()">📲 Install PWA</button>
@@ -100,6 +103,24 @@
     </div>
   </div>
 
+  <!-- What's New Modal -->
+  <div id="whatsNewModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 style="margin-top:0">Yang Baru di Finansialku v3.6</h3>
+      <ul style="padding-left:18px;font-size:13px;line-height:1.6;">
+        <li>Logo resmi Finansialku baru di icon aplikasi, layar login &amp; header</li>
+        <li>Popup deteksi update otomatis + download &amp; konfirmasi</li>
+        <li>Popup info fitur terbaru setiap selesai update</li>
+        <li>Tema Biru Pastel, Matcha, Pink Pastel, Ungu Pastel &amp; Coklat</li>
+        <li>Kategori Jajan, Makan di Luar, Suami, Istri, Orang Tua</li>
+        <li>Export Excel 4 sheet rapi &amp; PDF Times New Roman atas-bawah</li>
+      </ul>
+      <div class="row" style="justify-content:flex-end;">
+        <button class="primary" onclick="dismissWebWhatsNew()">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Photo Adjust Modal -->
   <div id="photoAdjustModal" class="modal-backdrop hidden">
     <div class="modal-box" style="text-align:center;">
@@ -119,13 +140,7 @@
 
   <!-- Auth -->
   <div id="authSection" class="card" style="max-width:420px;margin:40px auto;text-align:center;">
-    <div style="width:84px;height:84px;margin:0 auto 12px;border-radius:50%;background:var(--primary);color:var(--primary-text);display:flex;align-items:center;justify-content:center;position:relative;border:3px solid var(--border);">
-      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
-        <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
-      </svg>
-      <span style="position:absolute;right:-4px;bottom:-4px;width:30px;height:30px;border-radius:50%;background:#f59e0b;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;">Rp</span>
-    </div>
+    <img src="logo.png" alt="Finansialku" style="width:96px;height:96px;border-radius:20px;object-fit:contain;background:#fff;border:1px solid var(--border);padding:6px;margin:0 auto 12px;display:block;" />
     <div class="row" style="justify-content:center;margin-bottom:8px;">
       <button onclick="setLang('id')" id="authLangId">Indonesia</button>
       <button onclick="setLang('en')" id="authLangEn">English</button>
@@ -1014,7 +1029,15 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+function dismissWebWhatsNew() {
+  localStorage.setItem("finansialku_web_ver", "3.6");
+  document.getElementById("whatsNewModal").classList.add("hidden");
+}
+
 (function boot() {
+  if (localStorage.getItem("finansialku_web_ver") !== "3.6") {
+    document.getElementById("whatsNewModal").classList.remove("hidden");
+  }
   const db = getDb();
   if (db.sessionEmail) {
     const u = db.users.find(x => x.email === db.sessionEmail);

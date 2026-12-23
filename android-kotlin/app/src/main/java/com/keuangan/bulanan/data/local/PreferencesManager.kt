@@ -21,6 +21,7 @@ class PreferencesManager(private val context: Context) {
         private val KEY_LAST_DAILY_BACKUP = stringPreferencesKey("last_daily_backup_date")
         private val KEY_FONT_SIZE = stringPreferencesKey("font_size_key")
         private val KEY_FONT_FAMILY = stringPreferencesKey("font_family_key")
+        private val KEY_LAST_SEEN_VERSION = intPreferencesKey("last_seen_version_code")
     }
 
     val userIdFlow: Flow<Int?> = context.dataStore.data.map { it[KEY_USER_ID] }
@@ -32,6 +33,7 @@ class PreferencesManager(private val context: Context) {
     val lastDailyBackupFlow: Flow<String> = context.dataStore.data.map { it[KEY_LAST_DAILY_BACKUP] ?: "" }
     val fontSizeFlow: Flow<String> = context.dataStore.data.map { it[KEY_FONT_SIZE] ?: "normal" }
     val fontFamilyFlow: Flow<String> = context.dataStore.data.map { it[KEY_FONT_FAMILY] ?: "default" }
+    val lastSeenVersionFlow: Flow<Int> = context.dataStore.data.map { it[KEY_LAST_SEEN_VERSION] ?: 0 }
 
     suspend fun saveUserId(userId: Int?) {
         context.dataStore.edit { prefs ->
@@ -64,5 +66,9 @@ class PreferencesManager(private val context: Context) {
             it[KEY_FONT_SIZE] = fontSizeKey
             it[KEY_FONT_FAMILY] = fontFamilyKey
         }
+    }
+
+    suspend fun saveLastSeenVersion(versionCode: Int) {
+        context.dataStore.edit { it[KEY_LAST_SEEN_VERSION] = versionCode }
     }
 }

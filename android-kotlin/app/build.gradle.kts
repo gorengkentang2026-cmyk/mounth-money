@@ -12,8 +12,8 @@ android {
         applicationId = "com.keuangan.bulanan"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "3.5"
+        versionCode = 27
+        versionName = "3.6"
     }
 
     val p12File = file("finansialku-signing.p12")

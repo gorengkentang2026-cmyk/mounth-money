@@ -1,12 +1,14 @@
-const CACHE_NAME = "finansialku-pwa-v3.5";
+const CACHE_NAME = "finansialku-pwa-v3.6";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./favicon.png",
+  "./logo.png",
   "./icon-192.png",
   "./icon-512.png",
-  "./privacy.html"
+  "./privacy.html",
+  "./version.json"
 ];
 
 self.addEventListener("install", (event) => {

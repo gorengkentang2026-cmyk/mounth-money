@@ -3,14 +3,18 @@ package com.keuangan.bulanan
 import android.accounts.AccountManager
 import android.app.Activity
 import android.app.DatePickerDialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -18,7 +22,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -315,6 +322,56 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+
+                // Popup Update Aplikasi Tersedia (Download & Konfirmasi)
+                val upd = state.availableUpdate
+                if (upd != null) {
+                    AlertDialog(
+                        onDismissRequest = { vm.dismissUpdateDialog() },
+                        title = { Text("Update Tersedia (v${upd.versionName})") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Versi terbaru Finansialku sudah siap! Fitur baru:")
+                                upd.changelog.forEach { item ->
+                                    Text("• $item", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("Apakah Anda ingin mengunduh & memperbarui sekarang?", style = MaterialTheme.typography.labelMedium)
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = {
+                                val target = upd.apkUrl.ifBlank { upd.downloadUrl }
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                                }
+                                vm.dismissUpdateDialog()
+                            }) { Text("Download & Update") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { vm.dismissUpdateDialog() }) { Text("Nanti") }
+                        }
+                    )
+                }
+
+                // Popup Fitur Terbaru Setelah Update (What's New)
+                val features = state.whatsNewFeatures
+                if (features != null && upd == null) {
+                    AlertDialog(
+                        onDismissRequest = { vm.dismissWhatsNew() },
+                        title = { Text("Yang Baru di Finansialku v${BuildConfig.VERSION_NAME}") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                features.forEach { f ->
+                                    Text("✓ $f", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = { vm.dismissWhatsNew() }) { Text("Mengerti") }
+                        }
+                    )
+                }
             }
         }
     }
@@ -332,7 +389,22 @@ private fun KeuanganTopBar(
     onToggleTheme: () -> Unit
 ) {
     TopAppBar(
-        title = { Text("Finansialku") },
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.finansialku_logo),
+                    contentDescription = "Logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                )
+                Text("Finansialku")
+            }
+        },
         actions = {
             IconButton(onClick = onPrevMonth) {
                 Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Bulan Sebelumnya")

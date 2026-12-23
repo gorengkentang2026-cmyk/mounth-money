@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.keuangan.bulanan.BuildConfig
 import com.keuangan.bulanan.data.export.LocalExportService
 import com.keuangan.bulanan.data.local.AutoBackupHelper
 import com.keuangan.bulanan.data.local.LocalRepository
@@ -15,9 +16,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.LocalDate
 import java.time.YearMonth
+
+data class UpdateInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val apkUrl: String,
+    val downloadUrl: String,
+    val changelog: List<String>
+)
 
 data class UiState(
     val isLoading: Boolean = false,
@@ -32,7 +44,9 @@ data class UiState(
     val plans: List<PurchasePlanDto> = emptyList(),
     val dailyPoints: List<DailyPointDto> = emptyList(),
     val categories: List<CategoryTotalDto> = emptyList(),
-    val monthlyHistory: List<MonthlyHistoryDto> = emptyList()
+    val monthlyHistory: List<MonthlyHistoryDto> = emptyList(),
+    val availableUpdate: UpdateInfo? = null,
+    val whatsNewFeatures: List<String>? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -83,6 +97,67 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         prefs.saveUserId(null)
                     }
                 }
+            }
+        }
+        viewModelScope.launch {
+            val seen = prefs.lastSeenVersionFlow.first()
+            if (seen != BuildConfig.VERSION_CODE) {
+                _uiState.update {
+                    it.copy(
+                        whatsNewFeatures = listOf(
+                            "Logo resmi Finansialku baru di icon aplikasi, layar login & header",
+                            "Popup notifikasi otomatis jika ada update aplikasi terbaru",
+                            "Popup ringkasan fitur terbaru setiap selesai update",
+                            "Tema warna Biru Pastel, Matcha, Pink Pastel, Ungu Pastel & Coklat",
+                            "Kategori Jajan, Makan di Luar, Suami, Istri, Orang Tua",
+                            "Export Excel 4 sheet rapi & PDF Times New Roman atas-bawah"
+                        )
+                    )
+                }
+            }
+        }
+        checkForAppUpdate()
+    }
+
+    fun dismissWhatsNew() {
+        viewModelScope.launch {
+            prefs.saveLastSeenVersion(BuildConfig.VERSION_CODE)
+            _uiState.update { it.copy(whatsNewFeatures = null) }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _uiState.update { it.copy(availableUpdate = null) }
+    }
+
+    fun checkForAppUpdate() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val url = URL("https://raw.githubusercontent.com/gorengkentang2026-cmyk/mounth-money/main/docs/version.json")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                }
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(text)
+                val remoteCode = json.optInt("versionCode", 0)
+                if (remoteCode > BuildConfig.VERSION_CODE) {
+                    val arr = json.optJSONArray("changelog")
+                    val notes = buildList {
+                        if (arr != null) {
+                            for (i in 0 until arr.length()) add(arr.optString(i))
+                        }
+                    }
+                    UpdateInfo(
+                        versionCode = remoteCode,
+                        versionName = json.optString("versionName", "Terbaru"),
+                        apkUrl = json.optString("apkUrl", ""),
+                        downloadUrl = json.optString("downloadUrl", "https://github.com/gorengkentang2026-cmyk/mounth-money/actions"),
+                        changelog = notes
+                    )
+                } else null
+            }.getOrNull()?.let { info ->
+                _uiState.update { it.copy(availableUpdate = info) }
             }
         }
     }
