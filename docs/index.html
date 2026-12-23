@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finansialku v3.7 - Web App</title>
+  <title>Finansialku v3.8 - Web App</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
@@ -187,7 +187,8 @@
       <button class="tab active" onclick="showTab('chart', this)">Grafik</button>
       <button class="tab" onclick="showTab('tx', this)">Transaksi</button>
       <button class="tab" onclick="showTab('plan', this)">Planning</button>
-      <button class="tab" onclick="showTab('history', this)">Riwayat & Export</button>
+      <button class="tab" onclick="showTab('history', this)">Riwayat</button>
+      <button class="tab" onclick="showTab('settings', this)">⚙️ Pengaturan</button>
     </div>
 
     <div id="tab-chart" class="card">
@@ -259,7 +260,21 @@
     </div>
 
     <div id="tab-history" class="card hidden">
-      <details class="card" style="margin-bottom:10px;">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <h3 style="margin:0">Riwayat Bulanan</h3>
+        <div class="row">
+          <button class="primary" onclick="exportExcel()">Download Excel (.xlsx)</button>
+          <button class="primary" onclick="exportPdfSlip()">Download Slip PDF (.pdf)</button>
+          <button class="danger" onclick="resetAllWebHistory()">Reset Semua Riwayat</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Bulan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Selisih</th><th>Saldo Akhir</th></tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <div id="tab-settings" class="card hidden">
+      <details class="card" style="margin-bottom:10px;" open>
         <summary style="cursor:pointer;font-weight:700;">👤 Pengaturan Akun &amp; Profil (Klik Buka/Tutup)</summary>
         <div class="row" style="margin-top:10px;">
           <img id="profileAvatarPreview" src="" alt="Foto" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:1px solid var(--border);display:none;" />
@@ -312,18 +327,13 @@
           <button onclick="setLang('en')">English</button>
         </div>
       </div>
-      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-        <h3 style="margin:0">Riwayat Bulanan</h3>
-        <div class="row">
-          <button class="primary" onclick="exportExcel()">Download Excel (.xlsx)</button>
-          <button class="primary" onclick="exportPdfSlip()">Download Slip PDF (.pdf)</button>
-          <button class="danger" onclick="resetAllWebHistory()">Reset Semua Riwayat</button>
+      <div class="card row" style="justify-content:space-between;">
+        <div>
+          <b>🔄 Update Aplikasi</b>
+          <div class="muted" style="font-size:12px;">Versi saat ini: v3.8</div>
         </div>
+        <button class="primary" onclick="fetch('version.json?t='+Date.now()).then(r=>r.json()).then(d=>alert(d.versionName==='3.8'?'Aplikasi sudah menggunakan versi terbaru (v3.8)':'Tersedia versi terbaru v'+d.versionName)).catch(()=>alert('Versi saat ini: v3.8'))">Cek Update Aplikasi</button>
       </div>
-      <table>
-        <thead><tr><th>Bulan</th><th>Pemasukan</th><th>Pengeluaran</th><th>Selisih</th><th>Saldo Akhir</th></tr></thead>
-        <tbody id="historyBody"></tbody>
-      </table>
     </div>
   </div>
 </div>
@@ -507,7 +517,7 @@ function startSession(user) {
 }
 
 function showTab(name, btn) {
-  ["chart", "tx", "plan", "history"].forEach(t => document.getElementById("tab-" + t).classList.add("hidden"));
+  ["chart", "tx", "plan", "history", "settings"].forEach(t => document.getElementById("tab-" + t).classList.add("hidden"));
   document.getElementById("tab-" + name).classList.remove("hidden");
   document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");

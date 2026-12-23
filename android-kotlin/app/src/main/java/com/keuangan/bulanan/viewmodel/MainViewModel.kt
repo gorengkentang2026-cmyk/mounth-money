@@ -130,9 +130,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(availableUpdate = null) }
     }
 
-    fun checkForAppUpdate() {
+    fun checkForAppUpdate(manual: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
+            val found = runCatching {
                 val url = URL("https://raw.githubusercontent.com/gorengkentang2026-cmyk/mounth-money/main/docs/version.json")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 5000
@@ -156,8 +156,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         changelog = notes
                     )
                 } else null
-            }.getOrNull()?.let { info ->
-                _uiState.update { it.copy(availableUpdate = info) }
+            }.getOrNull()
+
+            if (found != null) {
+                _uiState.update { it.copy(availableUpdate = found) }
+            } else if (manual) {
+                _uiState.update { it.copy(message = "Aplikasi sudah menggunakan versi terbaru (v${BuildConfig.VERSION_NAME})") }
             }
         }
     }

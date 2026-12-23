@@ -497,26 +497,31 @@ private fun MainLoggedInContent(
                 3 -> HistoryExportScreen(
                     user = state.user,
                     strings = strings,
-                    currentLang = currentLang,
                     selectedMonth = "${state.startDate} s/d ${state.endDate}",
+                    lastDailyBackupDate = lastDailyBackupDate,
+                    history = state.monthlyHistory,
+                    onDownloadExcel = { vm.downloadAndOpenExport(isExcel = true) },
+                    onDownloadPdf = { vm.downloadAndOpenExport(isExcel = false) },
+                    onBackupToDrive = vm::backupToUri,
+                    onRestoreFromDrive = vm::restoreFromUri,
+                    onResetHistory = vm::resetAllHistory
+                )
+                4 -> SettingsScreen(
+                    user = state.user,
+                    strings = strings,
+                    currentLang = currentLang,
                     themeMode = themeMode,
                     customBgHex = customBgHex,
                     customAccentHex = customAccentHex,
                     customTextHex = customTextHex,
                     fontSizeKey = fontSizeKey,
                     fontFamilyKey = fontFamilyKey,
-                    lastDailyBackupDate = lastDailyBackupDate,
-                    history = state.monthlyHistory,
-                    onDownloadExcel = { vm.downloadAndOpenExport(isExcel = true) },
-                    onDownloadPdf = { vm.downloadAndOpenExport(isExcel = false) },
                     onThemeChange = vm::setThemeMode,
                     onLanguageChange = vm::setLang,
                     onSaveCustomColors = vm::setCustomColors,
                     onSaveFontSettings = vm::setFontSettings,
                     onUpdateProfile = vm::updateProfile,
-                    onBackupToDrive = vm::backupToUri,
-                    onRestoreFromDrive = vm::restoreFromUri,
-                    onResetHistory = vm::resetAllHistory,
+                    onCheckUpdate = { vm.checkForAppUpdate(manual = true) },
                     onLinkGoogle = onLinkGoogle,
                     onLogout = vm::logout
                 )
@@ -528,25 +533,31 @@ private fun MainLoggedInContent(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
                 icon = { Icon(Icons.Default.Home, contentDescription = strings.navSummary) },
-                label = { Text(strings.navSummary) }
+                label = { Text(strings.navSummary, maxLines = 1) }
             )
             NavigationBarItem(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
                 icon = { Icon(Icons.Default.List, contentDescription = strings.navTransactions) },
-                label = { Text(strings.navTransactions) }
+                label = { Text(strings.navTransactions, maxLines = 1) }
             )
             NavigationBarItem(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
                 icon = { Icon(Icons.Default.ShoppingCart, contentDescription = strings.navPlanning) },
-                label = { Text(strings.navPlanning) }
+                label = { Text(strings.navPlanning, maxLines = 1) }
             )
             NavigationBarItem(
                 selected = selectedTab == 3,
                 onClick = { selectedTab = 3 },
                 icon = { Icon(Icons.Default.History, contentDescription = strings.navHistory) },
-                label = { Text(strings.navHistory) }
+                label = { Text(strings.navHistory, maxLines = 1) }
+            )
+            NavigationBarItem(
+                selected = selectedTab == 4,
+                onClick = { selectedTab = 4 },
+                icon = { Icon(Icons.Default.Settings, contentDescription = strings.navSettings) },
+                label = { Text(strings.navSettings, maxLines = 1) }
             )
         }
     }
