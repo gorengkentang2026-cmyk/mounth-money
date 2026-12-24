@@ -108,15 +108,15 @@ fun MonthlyIncomeExpenseChart(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Masuk: ${formatRupiah(activeBar.second)}", color = Color(0xFF16A34A), style = MaterialTheme.typography.bodySmall)
-                            Text("Keluar: ${formatRupiah(activeBar.third)}", color = Color(0xFFDC2626), style = MaterialTheme.typography.bodySmall)
+                            Text("${strings.chartInLabel} ${formatRupiah(activeBar.second)}", color = Color(0xFF16A34A), style = MaterialTheme.typography.bodySmall)
+                            Text("${strings.chartOutLabel} ${formatRupiah(activeBar.third)}", color = Color(0xFFDC2626), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             } else if (bars.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Ketuk batang grafik untuk melihat tanggal & nominal rinci",
+                    text = strings.tapChartHint,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -126,7 +126,7 @@ fun MonthlyIncomeExpenseChart(
 
             if (bars.isEmpty()) {
                 Text(
-                    text = if (mode == "daily") "Belum ada data grafik harian" else "Belum ada data grafik bulanan",
+                    text = if (mode == "daily") strings.emptyDailyChart else strings.emptyMonthlyChart,
                     style = MaterialTheme.typography.bodySmall
                 )
             } else {

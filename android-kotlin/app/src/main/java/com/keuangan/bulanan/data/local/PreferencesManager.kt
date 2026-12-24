@@ -22,6 +22,7 @@ class PreferencesManager(private val context: Context) {
         private val KEY_FONT_SIZE = stringPreferencesKey("font_size_key")
         private val KEY_FONT_FAMILY = stringPreferencesKey("font_family_key")
         private val KEY_LAST_SEEN_VERSION = intPreferencesKey("last_seen_version_code")
+        private val KEY_APP_PIN_HASH = stringPreferencesKey("app_pin_hash")
     }
 
     val userIdFlow: Flow<Int?> = context.dataStore.data.map { it[KEY_USER_ID] }
@@ -34,6 +35,7 @@ class PreferencesManager(private val context: Context) {
     val fontSizeFlow: Flow<String> = context.dataStore.data.map { it[KEY_FONT_SIZE] ?: "normal" }
     val fontFamilyFlow: Flow<String> = context.dataStore.data.map { it[KEY_FONT_FAMILY] ?: "default" }
     val lastSeenVersionFlow: Flow<Int> = context.dataStore.data.map { it[KEY_LAST_SEEN_VERSION] ?: 0 }
+    val appPinHashFlow: Flow<String> = context.dataStore.data.map { it[KEY_APP_PIN_HASH] ?: "" }
 
     suspend fun saveUserId(userId: Int?) {
         context.dataStore.edit { prefs ->
@@ -70,5 +72,9 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun saveLastSeenVersion(versionCode: Int) {
         context.dataStore.edit { it[KEY_LAST_SEEN_VERSION] = versionCode }
+    }
+
+    suspend fun saveAppPinHash(pinHash: String) {
+        context.dataStore.edit { it[KEY_APP_PIN_HASH] = pinHash }
     }
 }

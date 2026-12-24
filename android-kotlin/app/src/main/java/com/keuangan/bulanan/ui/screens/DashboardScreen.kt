@@ -92,7 +92,7 @@ fun DashboardScreen(state: UiState, strings: AppStrings) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = user?.name ?: "Pengguna",
+                    text = user?.name ?: strings.userFallback,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -245,7 +245,7 @@ fun DashboardScreen(state: UiState, strings: AppStrings) {
                         color = if (pct <= 75) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
                     ) {
                         Text(
-                            text = if (monthIncome <= 0) "Belum ada pemasukan" else if (pct <= 50) "Sangat Hemat ($pct%)" else if (pct <= 75) "Aman ($pct%)" else "Waspada ($pct%)",
+                            text = if (monthIncome <= 0) strings.noIncomeYet else if (pct <= 50) "${strings.healthVeryFrugal} ($pct%)" else if (pct <= 75) "${strings.healthSafe} ($pct%)" else "${strings.healthWarning} ($pct%)",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (pct <= 75) Color(0xFF166534) else Color(0xFF991B1B),

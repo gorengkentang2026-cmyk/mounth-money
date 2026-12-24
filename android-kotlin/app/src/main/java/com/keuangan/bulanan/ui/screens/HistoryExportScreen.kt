@@ -161,8 +161,8 @@ fun HistoryExportScreen(
     if (showResetHistoryConfirm) {
         AlertDialog(
             onDismissRequest = { showResetHistoryConfirm = false },
-            title = { Text("Reset Semua Riwayat?") },
-            text = { Text("Apakah Anda yakin ingin menghapus SELURUH riwayat transaksi dan planning secara permanen? Tindakan ini tidak dapat dibatalkan.") },
+            title = { Text(strings.resetHistoryTitle) },
+            text = { Text(strings.resetHistoryMessage) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -170,7 +170,7 @@ fun HistoryExportScreen(
                         onResetHistory()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("Ya, Bersihkan Semua") }
+                ) { Text(strings.yesClearAll) }
             },
             dismissButton = {
                 TextButton(onClick = { showResetHistoryConfirm = false }) { Text(strings.cancel) }

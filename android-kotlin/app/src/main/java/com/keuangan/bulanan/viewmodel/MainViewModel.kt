@@ -20,6 +20,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -76,6 +77,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val fontFamilyKey: StateFlow<String> = prefs.fontFamilyFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, "default"
+    )
+    val appPinHash: StateFlow<String?> = prefs.appPinHashFlow.stateIn(
+        viewModelScope, SharingStarted.Eagerly, null
     )
     private val userIdFlow: StateFlow<Int?> = prefs.userIdFlow.stateIn(
         viewModelScope, SharingStarted.Eagerly, null
@@ -161,7 +165,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (found != null) {
                 _uiState.update { it.copy(availableUpdate = found) }
             } else if (manual) {
-                _uiState.update { it.copy(message = "Aplikasi sudah menggunakan versi terbaru (v${BuildConfig.VERSION_NAME})") }
+                val msg = if (lang.value == "en") {
+                    "You are already using the latest version (v${BuildConfig.VERSION_NAME})"
+                } else {
+                    "Aplikasi sudah menggunakan versi terbaru (v${BuildConfig.VERSION_NAME})"
+                }
+                _uiState.update { it.copy(message = msg) }
             }
         }
     }
@@ -200,7 +209,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setFontSettings(sizeKey: String, familyKey: String) {
         viewModelScope.launch {
             prefs.saveFontSettings(sizeKey, familyKey)
-            _uiState.update { it.copy(message = "Ukuran & model font diperbarui") }
+            val msg = if (lang.value == "en") "Font size & style updated" else "Ukuran & model font diperbarui"
+            _uiState.update { it.copy(message = msg) }
+        }
+    }
+
+    fun hashPin(pin: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(pin.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    fun setAppPin(pin: String) {
+        viewModelScope.launch {
+            prefs.saveAppPinHash(hashPin(pin))
+            val msg = if (lang.value == "en") "App PIN lock enabled" else "PIN aplikasi berhasil diaktifkan"
+            _uiState.update { it.copy(message = msg) }
+        }
+    }
+
+    fun disableAppPin() {
+        viewModelScope.launch {
+            prefs.saveAppPinHash("")
+            val msg = if (lang.value == "en") "App PIN lock disabled" else "PIN aplikasi dinonaktifkan"
+            _uiState.update { it.copy(message = msg) }
         }
     }
 

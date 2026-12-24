@@ -532,7 +532,7 @@ fun TransactionsScreen(
             onDismissRequest = { deletingTx = null },
             title = { Text(strings.deleteTxTitle) },
             text = {
-                Text("Apakah Anda yakin ingin menghapus transaksi \"${txToDelete.title}\" (${formatRupiah(txToDelete.amount)}) pada ${txToDelete.txDate}?")
+                Text("${strings.deleteTxConfirmPrefix} \"${txToDelete.title}\" (${formatRupiah(txToDelete.amount)}) (${txToDelete.txDate})?")
             },
             confirmButton = {
                 Button(
@@ -541,7 +541,7 @@ fun TransactionsScreen(
                         deletingTx = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("Ya, Hapus") }
+                ) { Text(strings.yesDelete) }
             },
             dismissButton = {
                 TextButton(onClick = { deletingTx = null }) { Text(strings.cancel) }

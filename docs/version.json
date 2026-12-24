@@ -1,14 +1,12 @@
 {
-  "versionCode": 29,
-  "versionName": "3.8",
+  "versionCode": 30,
+  "versionName": "3.9",
   "apkUrl": "https://github.com/gorengkentang2026-cmyk/mounth-money/releases/latest/download/app-debug.apk",
   "downloadUrl": "https://github.com/gorengkentang2026-cmyk/mounth-money/actions",
   "changelog": [
-    "Logo resmi Finansialku baru di icon aplikasi, layar login & header",
-    "Deteksi update otomatis di aplikasi lama + popup download & konfirmasi",
-    "Popup info fitur terbaru otomatis setiap selesai update aplikasi",
-    "Tema Biru Pastel, Matcha, Pink Pastel, Ungu Pastel & Coklat",
-    "Kategori baru: Jajan, Makan di Luar, Suami, Istri, Orang Tua",
-    "Export Excel 4 sheet rapi & PDF Times New Roman atas-bawah"
+    "Logo header & ikon aplikasi Finansialku lebih besar dan tajam",
+    "Fitur Kunci PIN Aplikasi dengan background putih & watermark logo transparan",
+    "Perbaikan terjemahan Bahasa Inggris lengkap di semua menu & dialog",
+    "Menu Pengaturan & Riwayat dipisah di navigasi bawah + tombol Cek Update"
   ]
 }

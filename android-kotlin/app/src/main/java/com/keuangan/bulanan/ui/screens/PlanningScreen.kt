@@ -146,7 +146,7 @@ fun PlanningScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Belum ada planning pembelian", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(strings.emptyPlans, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(
@@ -158,13 +158,13 @@ fun PlanningScreen(
                 ) {
                     items(filteredPlans, key = { it.id }) { plan ->
                         val isPurchased = plan.status == "purchased"
-                        val statusLabel = if (isPurchased) "Sudah Dibeli" else "Menunggu"
+                        val statusLabel = if (isPurchased) strings.purchasedStatus else strings.waitingStatus
                         val statusBg = if (isPurchased) Color(0xFFDCFCE7) else Color(0xFFFEF3C7)
                         val statusFg = if (isPurchased) Color(0xFF166534) else Color(0xFF92400E)
                         val prioLabel = when (plan.priority) {
-                            "high" -> "Prioritas Tinggi"
-                            "low" -> "Prioritas Rendah"
-                            else -> "Prioritas Sedang"
+                            "high" -> strings.priorityHighLabel
+                            "low" -> strings.priorityLowLabel
+                            else -> strings.priorityMediumLabel
                         }
                         val prioColor = when (plan.priority) {
                             "high" -> Color(0xFFDC2626)
@@ -228,7 +228,7 @@ fun PlanningScreen(
                                         IconButton(onClick = { onMarkPurchased(plan.id) }, modifier = Modifier.size(34.dp)) {
                                             Icon(
                                                 Icons.Default.CheckCircle,
-                                                contentDescription = "Tandai Sudah Dibeli",
+                                                contentDescription = strings.markPurchasedBtn,
                                                 tint = Color(0xFF16A34A)
                                             )
                                         }
@@ -247,7 +247,7 @@ fun PlanningScreen(
                                             onClick = { onDeletePlan(plan.id) },
                                             modifier = Modifier.size(34.dp)
                                         ) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Hapus", modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Delete, contentDescription = strings.deleteBtn, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }
@@ -273,13 +273,13 @@ fun PlanningScreen(
                 editingPlan = null
                 showAddDialog = false
             },
-            title = { Text(if (initPlan != null) "Edit Planning Pembelian" else "Tambah Planning Pembelian") },
+            title = { Text(if (initPlan != null) strings.editPlan else strings.addPlan) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = itemName,
                         onValueChange = { itemName = it },
-                        label = { Text("Nama Barang / Kebutuhan") },
+                        label = { Text(strings.itemNameLabel) },
                         singleLine = true
                     )
                     OutlinedTextField(
@@ -288,14 +288,14 @@ fun PlanningScreen(
                             val clean = input.filter(Char::isDigit).take(13)
                             priceText = clean.trimStart('0').ifEmpty { if (clean.isNotEmpty()) "0" else "" }
                         },
-                        label = { Text("Estimasi Harga (Rp)") },
+                        label = { Text(strings.estimatedPriceLabel) },
                         prefix = { Text("Rp ") },
                         visualTransformation = ThousandSeparatorVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("high" to "Tinggi", "medium" to "Sedang", "low" to "Rendah").forEach { (key, label) ->
+                        listOf("high" to strings.priorityHigh, "medium" to strings.priorityMedium, "low" to strings.priorityLow).forEach { (key, label) ->
                             FilterChip(
                                 selected = priority == key,
                                 onClick = { priority = key },
@@ -308,12 +308,12 @@ fun PlanningScreen(
                             FilterChip(
                                 selected = status == "planned",
                                 onClick = { status = "planned" },
-                                label = { Text("Menunggu") }
+                                label = { Text(strings.waitingStatus) }
                             )
                             FilterChip(
                                 selected = status == "purchased",
                                 onClick = { status = "purchased" },
-                                label = { Text("Sudah Dibeli") }
+                                label = { Text(strings.purchasedStatus) }
                             )
                         }
                     }
@@ -331,13 +331,13 @@ fun PlanningScreen(
                         editingPlan = null
                         showAddDialog = false
                     }
-                }) { Text("Simpan") }
+                }) { Text(strings.save) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     editingPlan = null
                     showAddDialog = false
-                }) { Text("Batal") }
+                }) { Text(strings.cancel) }
             }
         )
     }

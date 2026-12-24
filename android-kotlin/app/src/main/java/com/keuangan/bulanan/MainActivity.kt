@@ -53,10 +53,12 @@ class MainActivity : ComponentActivity() {
             val lastDailyBackupDate by vm.lastDailyBackupDate.collectAsState()
             val fontSizeKey by vm.fontSizeKey.collectAsState()
             val fontFamilyKey by vm.fontFamilyKey.collectAsState()
+            val appPinHash by vm.appPinHash.collectAsState()
             val strings = remember(lang) { stringsFor(lang) }
             val context = LocalContext.current
             val snackbarHostState = remember { SnackbarHostState() }
 
+            var isPinUnlocked by remember { mutableStateOf(false) }
             var linkGoogleMode by remember { mutableStateOf(false) }
             var showDateRangeDialog by remember { mutableStateOf(false) }
             var showTutorialDialog by remember { mutableStateOf(false) }
@@ -155,6 +157,14 @@ class MainActivity : ComponentActivity() {
                 fontSizeKey = fontSizeKey,
                 fontFamilyKey = fontFamilyKey
             ) {
+                if (appPinHash == null || (appPinHash!!.isNotEmpty() && !isPinUnlocked)) {
+                    PinLockScreen(
+                        strings = strings,
+                        expectedPinHash = appPinHash,
+                        hashPin = vm::hashPin,
+                        onUnlocked = { isPinUnlocked = true }
+                    )
+                } else {
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     topBar = {
@@ -207,6 +217,7 @@ class MainActivity : ComponentActivity() {
                             lastDailyBackupDate = lastDailyBackupDate,
                             onLinkGoogle = { launchGoogleSignIn(isLinking = true) },
                             onOpenDateFilter = { showDateRangeDialog = true },
+                            hasAppPin = !appPinHash.isNullOrEmpty(),
                             modifier = Modifier.padding(innerPadding)
                         )
                     }
@@ -283,22 +294,19 @@ class MainActivity : ComponentActivity() {
                 if (showTutorialDialog) {
                     AlertDialog(
                         onDismissRequest = { showTutorialDialog = false },
-                        title = { Text("Panduan Pemakaian Finansialku") },
+                        title = { Text(strings.tutorialTitle) },
                         text = {
                             Column(
                                 modifier = Modifier.verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("1. Catat Pemasukan Pertama (Saldo Awal): Buka tab Transaksi → tekan Tambah Transaksi → pilih Pemasukan → isi nominal (titik ribuan otomatis) → pilih kategori → Simpan.")
-                                Text("2. Catat Pengeluaran: Pilih tombol Pengeluaran (kotak biru muda), pilih kategori dari grid 2 kolom (atau Lainnya untuk isi bebas), lalu pilih tanggal di kalender.")
-                                Text("3. Edit / Hapus Data: Ketuk ikon pensil (Edit) di kartu transaksi atau planning untuk mengubah nominal, judul, kategori, atau tanggal.")
-                                Text("4. Atur Rentang Tanggal: Ketuk ikon kalender atau banner Periode di atas untuk memfilter tanggal tertentu (mis. Tgl 25 - 24 siklus gajian).")
-                                Text("5. Planning Pembelian: Buka tab Planning untuk mencatat rencana belanja. Jika sudah dibeli, ketuk centang agar otomatis masuk ke pengeluaran.")
-                                Text("6. Grafik & Laporan: Di Ringkasan tersedia grafik Per Hari, Per Minggu, dan Per Bulan (ketuk batang untuk detail). Di Riwayat tersedia Download Excel, Slip PDF, serta Backup & Pulihkan data.")
+                                strings.tutorialSteps.forEach { step ->
+                                    Text(step)
+                                }
                             }
                         },
                         confirmButton = {
-                            Button(onClick = { showTutorialDialog = false }) { Text("Mengerti") }
+                            Button(onClick = { showTutorialDialog = false }) { Text(strings.okGotIt) }
                         }
                     )
                 }
@@ -306,8 +314,8 @@ class MainActivity : ComponentActivity() {
                 if (showExitAppConfirm) {
                     AlertDialog(
                         onDismissRequest = { showExitAppConfirm = false },
-                        title = { Text("Keluar Aplikasi") },
-                        text = { Text("Apakah Anda yakin ingin meninggalkan aplikasi Finansialku?") },
+                        title = { Text(strings.exitAppTitle) },
+                        text = { Text(strings.exitAppMessage) },
                         confirmButton = {
                             Button(
                                 onClick = {
@@ -315,7 +323,7 @@ class MainActivity : ComponentActivity() {
                                     finish()
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                            ) { Text("Ya, Keluar") }
+                            ) { Text(strings.yesExit) }
                         },
                         dismissButton = {
                             TextButton(onClick = { showExitAppConfirm = false }) { Text(strings.cancel) }
@@ -328,15 +336,15 @@ class MainActivity : ComponentActivity() {
                 if (upd != null) {
                     AlertDialog(
                         onDismissRequest = { vm.dismissUpdateDialog() },
-                        title = { Text("Update Tersedia (v${upd.versionName})") },
+                        title = { Text("${strings.updateAvailableTitle} (v${upd.versionName})") },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Versi terbaru Finansialku sudah siap! Fitur baru:")
+                                Text(strings.updateAvailableBody)
                                 upd.changelog.forEach { item ->
                                     Text("• $item", style = MaterialTheme.typography.bodySmall)
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("Apakah Anda ingin mengunduh & memperbarui sekarang?", style = MaterialTheme.typography.labelMedium)
+                                Text(strings.updateAvailableQuestion, style = MaterialTheme.typography.labelMedium)
                             }
                         },
                         confirmButton = {
@@ -346,10 +354,10 @@ class MainActivity : ComponentActivity() {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
                                 }
                                 vm.dismissUpdateDialog()
-                            }) { Text("Download & Update") }
+                            }) { Text(strings.downloadUpdateBtn) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { vm.dismissUpdateDialog() }) { Text("Nanti") }
+                            TextButton(onClick = { vm.dismissUpdateDialog() }) { Text(strings.laterBtn) }
                         }
                     )
                 }
@@ -359,7 +367,7 @@ class MainActivity : ComponentActivity() {
                 if (features != null && upd == null) {
                     AlertDialog(
                         onDismissRequest = { vm.dismissWhatsNew() },
-                        title = { Text("Yang Baru di Finansialku v${BuildConfig.VERSION_NAME}") },
+                        title = { Text("${strings.whatsNewTitle} v${BuildConfig.VERSION_NAME}") },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 features.forEach { f ->
@@ -368,9 +376,10 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         confirmButton = {
-                            Button(onClick = { vm.dismissWhatsNew() }) { Text("Mengerti") }
+                            Button(onClick = { vm.dismissWhatsNew() }) { Text(strings.okGotIt) }
                         }
                     )
+                }
                 }
             }
         }
@@ -391,9 +400,9 @@ private fun KeuanganTopBar(
     TopAppBar(
         title = {
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(54.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.finansialku_logo),
@@ -401,7 +410,7 @@ private fun KeuanganTopBar(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(3.dp)
+                        .padding(1.dp)
                 )
             }
         },
@@ -443,6 +452,7 @@ private fun MainLoggedInContent(
     fontSizeKey: String,
     fontFamilyKey: String,
     lastDailyBackupDate: String,
+    hasAppPin: Boolean,
     onLinkGoogle: () -> Unit,
     onOpenDateFilter: () -> Unit,
     modifier: Modifier = Modifier
@@ -516,10 +526,13 @@ private fun MainLoggedInContent(
                     customTextHex = customTextHex,
                     fontSizeKey = fontSizeKey,
                     fontFamilyKey = fontFamilyKey,
+                    hasAppPin = hasAppPin,
                     onThemeChange = vm::setThemeMode,
                     onLanguageChange = vm::setLang,
                     onSaveCustomColors = vm::setCustomColors,
                     onSaveFontSettings = vm::setFontSettings,
+                    onSetAppPin = vm::setAppPin,
+                    onDisableAppPin = vm::disableAppPin,
                     onUpdateProfile = vm::updateProfile,
                     onCheckUpdate = { vm.checkForAppUpdate(manual = true) },
                     onLinkGoogle = onLinkGoogle,

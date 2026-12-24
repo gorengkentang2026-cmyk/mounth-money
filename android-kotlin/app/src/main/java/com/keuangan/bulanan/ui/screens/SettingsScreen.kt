@@ -24,9 +24,13 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,10 +63,13 @@ fun SettingsScreen(
     customTextHex: String,
     fontSizeKey: String,
     fontFamilyKey: String,
+    hasAppPin: Boolean,
     onThemeChange: (String) -> Unit,
     onLanguageChange: (String) -> Unit,
     onSaveCustomColors: (String, String, String) -> Unit,
     onSaveFontSettings: (String, String) -> Unit,
+    onSetAppPin: (String) -> Unit,
+    onDisableAppPin: () -> Unit,
     onUpdateProfile: (String, Uri?) -> Unit,
     onCheckUpdate: () -> Unit,
     onLinkGoogle: () -> Unit,
@@ -80,6 +87,7 @@ fun SettingsScreen(
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var showSaveProfileConfirm by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showSetPinDialog by remember { mutableStateOf(false) }
     var pendingCropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val context = LocalContext.current
 
@@ -309,7 +317,7 @@ fun SettingsScreen(
                         }
 
                         if (showAdvancedColors) {
-                            Text("Warna Background:", style = MaterialTheme.typography.labelSmall)
+                            Text(strings.bgColorLabel, style = MaterialTheme.typography.labelSmall)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(bgPresets) { hex ->
                                     SettingsColorDot(hex, bgHexInput.equals(hex, true)) {
@@ -318,7 +326,7 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            Text("Warna Tombol / Aksen:", style = MaterialTheme.typography.labelSmall)
+                            Text(strings.accentColorLabel, style = MaterialTheme.typography.labelSmall)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(accentPresets) { hex ->
                                     SettingsColorDot(hex, accentHexInput.equals(hex, true)) {
@@ -327,7 +335,7 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            Text("Warna Font / Teks:", style = MaterialTheme.typography.labelSmall)
+                            Text(strings.textColorLabel, style = MaterialTheme.typography.labelSmall)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(textPresets) { hex ->
                                     SettingsColorDot(hex, textHexInput.equals(hex, true)) {
@@ -360,7 +368,48 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Pilihan Bahasa (Dipisah)
+        // 3. Keamanan & PIN Aplikasi
+        item {
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column {
+                                Text(strings.securityPinTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (hasAppPin) strings.pinActiveStatus else strings.pinInactiveStatus,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (hasAppPin) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { showSetPinDialog = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(strings.setChangePinBtn, style = MaterialTheme.typography.labelMedium)
+                        }
+                        if (hasAppPin) {
+                            OutlinedButton(
+                                onClick = onDisableAppPin,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(strings.disablePinBtn, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Pilihan Bahasa (Dipisah)
         item {
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -408,7 +457,7 @@ fun SettingsScreen(
                         }
                     }
                     Button(onClick = onCheckUpdate) {
-                        Text("Cek")
+                        Text(strings.checkBtn)
                     }
                 }
             }
@@ -423,7 +472,7 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { nameInput = it },
-                    label = { Text("Nama Akun") },
+                    label = { Text(strings.accountNameLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -443,13 +492,13 @@ fun SettingsScreen(
     if (showSaveProfileConfirm) {
         AlertDialog(
             onDismissRequest = { showSaveProfileConfirm = false },
-            title = { Text("Simpan Perubahan Akun") },
-            text = { Text("Apakah Anda yakin ingin menyimpan perubahan profil akun ini?") },
+            title = { Text(strings.saveProfileTitle) },
+            text = { Text(strings.saveProfileMessage) },
             confirmButton = {
                 Button(onClick = {
                     showSaveProfileConfirm = false
                     onUpdateProfile(nameInput, pickedPhotoUri)
-                }) { Text("Ya, Simpan") }
+                }) { Text(strings.yesSave) }
             },
             dismissButton = {
                 TextButton(onClick = { showSaveProfileConfirm = false }) { Text(strings.cancel) }
@@ -460,8 +509,8 @@ fun SettingsScreen(
     if (showLogoutConfirm) {
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
-            title = { Text("Konfirmasi Keluar") },
-            text = { Text("Apakah Anda yakin ingin log out dari akun ini?") },
+            title = { Text(strings.logoutConfirmTitle) },
+            text = { Text(strings.logoutConfirmMessage) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -469,10 +518,67 @@ fun SettingsScreen(
                         onLogout()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("Ya, Keluar") }
+                ) { Text(strings.yesLogout) }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutConfirm = false }) { Text(strings.cancel) }
+            }
+        )
+    }
+
+    if (showSetPinDialog) {
+        var newPin by remember { mutableStateOf("") }
+        var confirmPin by remember { mutableStateOf("") }
+        var pinError by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showSetPinDialog = false },
+            title = { Text(strings.setChangePinBtn) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newPin,
+                        onValueChange = { input ->
+                            newPin = input.filter(Char::isDigit).take(6)
+                            pinError = null
+                        },
+                        label = { Text(strings.enterNewPinLabel) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = confirmPin,
+                        onValueChange = { input ->
+                            confirmPin = input.filter(Char::isDigit).take(6)
+                            pinError = null
+                        },
+                        label = { Text(strings.confirmPinLabel) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!pinError.isNullOrBlank()) {
+                        Text(pinError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    when {
+                        newPin.length !in 4..6 -> pinError = strings.pinLengthError
+                        newPin != confirmPin -> pinError = strings.pinMismatchError
+                        else -> {
+                            onSetAppPin(newPin)
+                            showSetPinDialog = false
+                        }
+                    }
+                }) { Text(strings.save) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSetPinDialog = false }) { Text(strings.cancel) }
             }
         )
     }
@@ -487,14 +593,14 @@ fun SettingsScreen(
 
         AlertDialog(
             onDismissRequest = { pendingCropBitmap = null },
-            title = { Text("Sesuaikan Foto Profil") },
+            title = { Text(strings.adjustPhotoTitle) },
             text = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Cubit 2 jari atau geser untuk perbesar, perkecil & posisikan foto",
+                        strings.adjustPhotoHint,
                         style = MaterialTheme.typography.bodySmall
                     )
                     Box(
@@ -537,7 +643,7 @@ fun SettingsScreen(
                             zoom = 1f
                             offsetX = 0f
                             offsetY = 0f
-                        }) { Text("Reset Posisi") }
+                        }) { Text(strings.resetPositionBtn) }
                     }
                     Slider(
                         value = zoom,
@@ -569,8 +675,8 @@ fun SettingsScreen(
                     val croppedUri = Uri.fromFile(tmpFile)
                     pickedPhotoUri = croppedUri
                     pendingCropBitmap = null
-                    onUpdateProfile(nameInput.ifBlank { user?.name ?: "Pengguna" }, croppedUri)
-                }) { Text("Gunakan Foto Ini") }
+                    onUpdateProfile(nameInput.ifBlank { user?.name ?: strings.userFallback }, croppedUri)
+                }) { Text(strings.usePhotoBtn) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingCropBitmap = null }) { Text(strings.cancel) }
