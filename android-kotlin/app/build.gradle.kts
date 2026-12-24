@@ -12,8 +12,8 @@ android {
         applicationId = "com.keuangan.bulanan"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "3.9"
+        versionCode = 31
+        versionName = "3.10"
     }
 
     val p12File = file("finansialku-signing.p12")
@@ -58,6 +58,14 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    applicationVariants.all {
+        val variant = this
+        outputs.all {
+            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            output.outputFileName = "Finansialku-v${variant.versionName}.apk"
+        }
     }
 }
 
